@@ -529,6 +529,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         LaunchedEffect(Unit) { c.player.showPlayer.collect { playerOpen = true } }
         // Reminders are set again each time the app opens, so they follow the latest meeting list.
         LaunchedEffect(Unit) { com.prism.music.data.anchorwave.Reminders.schedule(c.app, c.meetings.reminderList()) }
+        LaunchedEffect(Unit) { c.room.resume() }
         // The daily update check follows its setting, and a new version shows what's new once.
         LaunchedEffect(Unit) {
             com.prism.music.data.anchorwave.AutoUpdate.apply(c.app)
@@ -759,6 +760,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("aw-ride") { com.prism.music.ui.screens.AnchorwaveRideScreen() }
                         composable("aw-meetings") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveMeetingsScreen(bottomPadding) } }
                         composable("aw-script/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry -> com.prism.music.ui.screens.AnchorwaveScriptScreen(entry.arguments?.getString("id").orEmpty()) }
+                        composable("aw-room") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveRoomScreen(bottomPadding) } }
                         composable("aw-reminders") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveRemindersScreen(bottomPadding) } }
                         composable("aw-update") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveUpdateScreen() } }
                         composable("aw-updates") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveUpdatesSettingsScreen() } }

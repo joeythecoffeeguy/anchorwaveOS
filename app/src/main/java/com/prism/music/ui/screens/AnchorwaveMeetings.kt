@@ -168,6 +168,7 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
             listOf("All", "Today", "Men’s", "Study").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding + 16.dp)) {
+            item(key = "meetingroom") { MeetingRoomCard() }
             var last: LocalDate? = null
             shown.forEach { occ ->
                 val day = occ.start.toLocalDate()

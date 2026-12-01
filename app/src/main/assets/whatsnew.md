@@ -1,4 +1,5 @@
 # What's new
-- My group: your group's meeting schedule behind its code, with Join links for online meetings
-- Updates: the app now finds new versions by itself and shows what changed before you install
-- A "What's new" page after every update
+- Meeting Room: join a meeting with its four-digit code (or start one as moderator) and see whose turn it is, a big round timer and the question being read
+- Works with the iPhone app: an Android phone and an iPhone can be in the same room
+- A buzz when you are next in line and when it is your turn
+- First names only; the room is deleted when the meeting ends

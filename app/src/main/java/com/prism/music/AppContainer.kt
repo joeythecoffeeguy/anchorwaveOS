@@ -540,6 +540,8 @@ class AppContainer(val app: Application) {
     /** Library → Local music: the phone's own music files. */
     /** The phone meetings and scripts. */
     val meetings by lazy { com.prism.music.data.anchorwave.MeetingsRepo(app, http, scope).also { it.start() } }
+    /** The Meeting Room (turn order and timer for a meeting on a phone line or Zoom). */
+    val room by lazy { com.prism.music.data.anchorwave.MeetingRoomClient(app, http, scope) }
     /** The people to call in a hard moment, kept on this phone. */
     val contacts by lazy { com.prism.music.data.anchorwave.TrustedContacts(app) }
     /** Today: the sobriety date and check-ins, kept on this phone. */
