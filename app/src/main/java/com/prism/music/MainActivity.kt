@@ -747,6 +747,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             Beside { CollectionScreen(CollectionType.MIX, it.arguments?.getString("id")!!, null, bottomPadding) }
                         }
                         composable("aw-downloads") { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.AnchorwaveDownloadsScreen(bottomPadding) } }
+                        composable("aw-struggle") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveStruggleScreen() } }
+                        composable("aw-breathe") { com.prism.music.ui.screens.AnchorwaveBreatheScreen() }
+                        composable("aw-ride") { com.prism.music.ui.screens.AnchorwaveRideScreen() }
                         composable(Routes.TODAY) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTodayScreen(bottomPadding) } }
                         composable(Routes.HOME) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveHomeScreen(bottomPadding) } }
                         composable(Routes.SEARCH) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveSearchScreen(bottomPadding) } }

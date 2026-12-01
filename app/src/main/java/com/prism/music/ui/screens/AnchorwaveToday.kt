@@ -151,10 +151,15 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFFF6B04B).copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().alpha(0.6f)) {
-            Column(Modifier.padding(18.dp)) {
-                Text("I’m struggling", style = MaterialTheme.typography.titleMedium)
-                Text("Breathing, a ten-minute timer, and someone to call: coming soon", style = MaterialTheme.typography.bodySmall)
+        val nav = com.prism.music.ui.LocalNavigator.current
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFBC56B), Color(0xFFF28A3C))))
+                .clickable { nav.go("aw-struggle") }.padding(18.dp),
+        ) {
+            Column {
+                Text("I’m struggling", style = MaterialTheme.typography.titleMedium, color = Color(0xFF3A1E00), fontWeight = FontWeight.Bold)
+                Text("Help for right now", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B3300))
             }
         }
         Spacer(Modifier.height(bottomPadding + 16.dp))
