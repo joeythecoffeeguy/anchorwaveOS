@@ -115,6 +115,7 @@ fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
                     Text("No ads, no tracking. Anchorwave only connects to anchorwave.app.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                 }
             }
+            LibraryCard("Reminders", "Daily check-in and meetings") { nav.go("aw-reminders") }
             listOf(
                 Triple("Appearance", "Themes, colours and fonts", "appearance"),
                 Triple("Playback and sound", "Speed, crossfade, volume", "sound"),

@@ -527,6 +527,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         }
         // Playback that should be watched (a music video picked from a list) brings the player up.
         LaunchedEffect(Unit) { c.player.showPlayer.collect { playerOpen = true } }
+        // Reminders are set again each time the app opens, so they follow the latest meeting list.
+        LaunchedEffect(Unit) { com.prism.music.data.anchorwave.Reminders.schedule(c.app, c.meetings.meetings.value) }
         com.prism.music.ui.components.LyricsToFilesHost()
         val haze = rememberHazeState()
         val backStack by navController.currentBackStackEntryAsState()
@@ -750,6 +752,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("aw-struggle") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveStruggleScreen() } }
                         composable("aw-breathe") { com.prism.music.ui.screens.AnchorwaveBreatheScreen() }
                         composable("aw-ride") { com.prism.music.ui.screens.AnchorwaveRideScreen() }
+                        composable("aw-meetings") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveMeetingsScreen(bottomPadding) } }
+                        composable("aw-script/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry -> com.prism.music.ui.screens.AnchorwaveScriptScreen(entry.arguments?.getString("id").orEmpty()) }
+                        composable("aw-reminders") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveRemindersScreen(bottomPadding) } }
                         composable(Routes.TODAY) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTodayScreen(bottomPadding) } }
                         composable(Routes.HOME) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveHomeScreen(bottomPadding) } }
                         composable(Routes.SEARCH) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveSearchScreen(bottomPadding) } }

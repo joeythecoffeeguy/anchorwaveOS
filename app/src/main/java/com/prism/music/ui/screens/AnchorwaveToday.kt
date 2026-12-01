@@ -118,6 +118,10 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
             }
         }
 
+        // The next meeting
+        Spacer(Modifier.height(12.dp))
+        NextMeetingCard()
+
         // The check-in
         Spacer(Modifier.height(12.dp))
         val done = checkIns.keys

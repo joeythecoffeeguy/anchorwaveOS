@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Blend: scanning a friend's code (asked for only then). Phones without a camera can still paste one. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -67,6 +68,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Prism"
         tools:targetApi="36">
+        <receiver android:name="com.prism.music.data.anchorwave.ReminderReceiver" android:exported="false" />
+        <receiver android:name="com.prism.music.data.anchorwave.ReminderBootReceiver" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
 
         <!-- Profiling from adb: only the side-by-side test copy ("Prism Dev", build.gradle.kts). -->
         <profileable
