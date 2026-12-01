@@ -116,6 +116,7 @@ fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
                 }
             }
             LibraryCard("Reminders", "Daily check-in and meetings") { nav.go("aw-reminders") }
+            LibraryCard("Updates", "New versions and what changed") { nav.go("aw-updates") }
             listOf(
                 Triple("Appearance", "Themes, colours and fonts", "appearance"),
                 Triple("Playback and sound", "Speed, crossfade, volume", "sound"),

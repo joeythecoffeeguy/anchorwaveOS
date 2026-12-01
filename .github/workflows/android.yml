@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,9 +27,17 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           # A release build (much faster than a debug one), signed with the public test key.
           printf 'storeFile=test-signing/anchorwave-test.jks\nstorePassword=anchorwave-test\nkeyAlias=anchorwave\nkeyPassword=anchorwave-test\n' > keystore.properties
-          ./gradlew :app:assembleRelease --console=plain
+          N=${{ github.run_number }}
+          ./gradlew :app:assembleRelease --console=plain -PappVersionCode=$((100 + N)) -PappVersionName=1.0.$N
       - name: Keep the app file
         uses: actions/upload-artifact@v4
         with:
           name: anchorwave-android-apk
           path: app/build/outputs/apk/release/app-release.apk
+      - name: Publish this version (the app finds it here)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ github.run_number }}
+          cp app/build/outputs/apk/release/app-release.apk Anchorwave.apk
+          gh release create "v1.0.$N" Anchorwave.apk --title "Anchorwave 1.0.$N" --notes-file app/src/main/assets/whatsnew.md --latest

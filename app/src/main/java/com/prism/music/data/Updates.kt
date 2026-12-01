@@ -33,7 +33,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** A newer Prism on GitHub: its version and where to get it (the APK itself when the release has one). */
-data class AppUpdate(val version: String, val url: String) {
+data class AppUpdate(val version: String, val url: String, val notes: String = "") {
     val isApk: Boolean get() = url.endsWith(".apk", ignoreCase = true)
 }
 
@@ -83,7 +83,7 @@ class UpdateChecker(private val context: Context, private val http: OkHttpClient
     private fun saved(): AppUpdate? {
         val v = prefs.getString("latest_version", null) ?: return null
         val url = prefs.getString("latest_url", null) ?: return null
-        return AppUpdate(v, url).takeIf { isNewer(v, BuildConfig.VERSION_NAME) && v != prefs.getString("dismissed", null) }
+        return AppUpdate(v, url, prefs.getString("latest_notes", "").orEmpty()).takeIf { isNewer(v, BuildConfig.VERSION_NAME) && v != prefs.getString("dismissed", null) }
     }
 
     /**
@@ -111,7 +111,7 @@ class UpdateChecker(private val context: Context, private val http: OkHttpClient
 
     private fun fetch() {
         val req = Request.Builder().url("https://api.github.com/repos/$REPO/releases/latest")
-            .header("Accept", "application/vnd.github+json").header("User-Agent", "Prism/${BuildConfig.VERSION_NAME}")
+            .header("Accept", "application/vnd.github+json").header("User-Agent", "Anchorwave/${BuildConfig.VERSION_NAME}")
             // GitHub answers "not modified" when the latest release is the one seen last time (and doesn't count it
             // against its hourly limit), so asking every hour costs next to nothing.
             .apply { prefs.getString("etag", null)?.takeIf { _available.value != null || prefs.contains("latest_version") }?.let { header("If-None-Match", it) } }
@@ -132,18 +132,18 @@ class UpdateChecker(private val context: Context, private val http: OkHttpClient
             val version = json.str("tag_name")?.removePrefix("v")?.trim() ?: error("GitHub's answer had no version")
             val apk = json.arr("assets")?.firstOrNull { it.str("name")?.endsWith(".apk", true) == true }?.str("browser_download_url")
             val url = apk ?: json.str("html_url") ?: "https://github.com/$REPO/releases/latest"
-            prefs.edit().putString("latest_version", version).putString("latest_url", url).putLong("checked_at", System.currentTimeMillis()).apply()
+            prefs.edit().putString("latest_version", version).putString("latest_url", url).putString("latest_notes", json.str("body").orEmpty()).putLong("checked_at", System.currentTimeMillis()).apply()
             _available.value = saved()
         }
     }
 
     /** The latest version from where github.com/…/releases/latest redirects to. False when it can't tell. */
     private fun fetchFromReleasePage(): Boolean = runCatching {
-        val req = Request.Builder().url("https://github.com/$REPO/releases/latest").header("User-Agent", "Prism/${BuildConfig.VERSION_NAME}").build()
+        val req = Request.Builder().url("https://github.com/$REPO/releases/latest").header("User-Agent", "Anchorwave/${BuildConfig.VERSION_NAME}").build()
         http.newBuilder().followRedirects(false).followSslRedirects(false).build().newCall(req).execute().use { r ->
             val version = versionFromLatestRedirect(r.header("Location")) ?: return@use false
             prefs.edit().putString("latest_version", version)
-                .putString("latest_url", "https://github.com/$REPO/releases/download/v$version/Prism.apk")
+                .putString("latest_url", "https://github.com/$REPO/releases/download/v$version/Anchorwave.apk")
                 .putLong("checked_at", System.currentTimeMillis()).apply()
             _available.value = saved()
             true
@@ -187,18 +187,21 @@ class UpdateChecker(private val context: Context, private val http: OkHttpClient
             }
             result.exceptionOrNull()?.let { e ->
                 if (!isActive) return@let
-                _progress.value = if (e is SignatureChanged) UpdateProgress.NewSignature(update.version, File(dir, "Prism-${update.version}.apk"))
+                _progress.value = if (e is SignatureChanged) UpdateProgress.NewSignature(update.version, File(dir, "Anchorwave-${update.version}.apk"))
                 else UpdateProgress.Failed(e.friendlyMessage(tr(R.string.the_update_didn_t_download)))
             }
         }
     }
 
+    /** Downloads and checks [update] without installing it, so the install is instant when the listener taps. */
+    fun prefetch(update: AppUpdate): Boolean = runCatching { verify(download(update)); true }.getOrDefault(false)
+
     private fun download(update: AppUpdate): File {
         dir.mkdirs()
-        val file = File(dir, "Prism-${update.version}.apk")
+        val file = File(dir, "Anchorwave-${update.version}.apk")
         if (file.exists()) return file
         val part = File(dir, file.name + ".part")
-        val req = Request.Builder().url(update.url).header("User-Agent", "Prism/${BuildConfig.VERSION_NAME}").build()
+        val req = Request.Builder().url(update.url).header("User-Agent", "Anchorwave/${BuildConfig.VERSION_NAME}").build()
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error(tr(R.string.github_answered, r.code))
             val body = r.body
@@ -383,7 +386,7 @@ class UpdateChecker(private val context: Context, private val http: OkHttpClient
     enum class InstallStep { START, WAIT, REOPEN }
 
     companion object {
-        const val REPO = "Yigder/Prism"
+        const val REPO = "joeythecoffeeguy/anchorwaveOS"
 
         /** How long between background checks (#278: was six hours). */
         const val CHECK_EVERY_MS = 3_600_000L

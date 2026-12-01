@@ -11,11 +11,15 @@ import java.io.IOException
 object OnlyAnchorwave : Interceptor {
     private val allowed = listOf("anchorwave.app", "drive.usercontent.google.com", "drive.google.com")
 
+    /** GitHub, only for Anchorwave's own update check and download (they say who they are in the User-Agent). */
+    private val updateHosts = listOf("api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
+
     fun allows(host: String): Boolean = allowed.any { host == it || host.endsWith(".$it") }
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val host = chain.request().url.host
-        if (!allows(host)) throw IOException("Blocked: Anchorwave does not connect to $host")
+        val update = host in updateHosts && chain.request().header("User-Agent")?.startsWith("Anchorwave/") == true
+        if (!allows(host) && !update) throw IOException("Blocked: Anchorwave does not connect to $host")
         return chain.proceed(chain.request())
     }
 }

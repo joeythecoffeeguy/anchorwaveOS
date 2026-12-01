@@ -26,8 +26,9 @@ android {
         applicationId = "com.anchorwave.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 70
-        versionName = "1.8.8.5"
+        // Set by the build (-PappVersionCode / -PappVersionName); builds made by hand are 1.0.0.
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 100
+        versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.0"
         vectorDrawables { useSupportLibrary = true }
         // The name under the launcher icon; a side-by-side build (below) is called "Prism Dev" so it can't be mistaken for Prism.
         manifestPlaceholders["appLabel"] = "@string/app_name"

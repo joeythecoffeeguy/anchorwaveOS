@@ -79,6 +79,8 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
         Text(today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())).uppercase(), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 20.dp))
         Text(greeting, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 4.dp, bottom = 14.dp))
 
+        UpdateNotice()
+        Spacer(Modifier.height(10.dp))
         // The day counter
         val start = since
         Box(

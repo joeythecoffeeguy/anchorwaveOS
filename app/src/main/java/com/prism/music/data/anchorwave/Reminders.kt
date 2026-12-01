@@ -48,7 +48,7 @@ object Reminders {
         val alarms = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val s = settings(c)
         val now = ZonedDateTime.now()
-        val all = meetings ?: (c.applicationContext as? com.prism.music.PrismApp)?.container?.meetings?.meetings?.value.orEmpty()
+        val all = meetings ?: (c.applicationContext as? com.prism.music.PrismApp)?.container?.meetings?.reminderList().orEmpty()
         // Everything we may have set before is cancelled, then set again as the settings say.
         alarms.cancel(pending(c, "checkin", "daily"))
         (s.picked + all.map { it.id }).forEach { alarms.cancel(pending(c, "meeting", it)) }
@@ -75,8 +75,10 @@ object Reminders {
             b.setContentTitle("A quiet moment").setContentText("Time for today’s check-in.")
         } else if (meeting != null) {
             b.setContentTitle("Meeting in $LEAD_MINUTES minutes").setContentText(meeting.title)
-            val dial = PendingIntent.getActivity(c, ("dial" + meeting.id).hashCode(), Intent(Intent.ACTION_DIAL, MeetingsRepo.dialUri(meeting)), PendingIntent.FLAG_IMMUTABLE)
-            b.addAction(0, "Call In", dial)
+            if (meeting.number.isNotBlank()) {
+                val dial = PendingIntent.getActivity(c, ("dial" + meeting.id).hashCode(), Intent(Intent.ACTION_DIAL, MeetingsRepo.dialUri(meeting)), PendingIntent.FLAG_IMMUTABLE)
+                b.addAction(0, "Call In", dial)
+            }
         } else return
         NotificationManagerCompat.from(c).notify((kind + id).hashCode(), b.build())
     }
@@ -88,7 +90,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val kind = intent.getStringExtra("kind") ?: return
         val id = intent.getStringExtra("id") ?: return
         val container = (context.applicationContext as? com.prism.music.PrismApp)?.container
-        val meeting = container?.meetings?.meetings?.value?.firstOrNull { it.id == id }
+        val meeting = container?.meetings?.reminderList()?.firstOrNull { it.id == id }
         Reminders.notify(context, kind, id, meeting)
         Reminders.schedule(context)
     }

@@ -42,6 +42,31 @@ data class ScriptSection(val title: String, val body: List<String>)
 @Serializable
 data class MeetingScript(val id: String, val title: String, val subtitle: String = "", val sections: List<ScriptSection>)
 
+/** One meeting in a group's own schedule (shown in the group's own clock). */
+@Serializable
+data class GroupMeeting(
+    val id: String,
+    /** 0 (Sunday) to 6 (Saturday). */
+    val day: Int,
+    val time: String,
+    val title: String,
+    val place: String = "",
+    val men: Boolean = false,
+    val women: Boolean = false,
+    val note: String = "",
+    val link: String? = null,
+)
+
+@Serializable
+data class GroupSchedule(
+    val name: String,
+    val tz: String = "America/New_York",
+    val updated: String = "",
+    val places: Map<String, String> = emptyMap(),
+    val notes: Map<String, String> = emptyMap(),
+    val meetings: List<GroupMeeting> = emptyList(),
+)
+
 @Serializable
 private data class MeetingsFile(val version: Int = 1, val updated: String = "", val phone: List<PhoneMeeting> = emptyList(), val scripts: List<MeetingScript> = emptyList())
 
@@ -62,10 +87,49 @@ class MeetingsRepo(private val context: Context, private val http: OkHttpClient,
     private val _meetings = MutableStateFlow(base.phone)
     val meetings: StateFlow<List<PhoneMeeting>> = _meetings
     val scripts: List<MeetingScript> get() = base.scripts
+
+    private val groupFile = File(context.filesDir, "group-schedule.json")
+    private val groupPrefs = context.getSharedPreferences("anchorwave_group", Context.MODE_PRIVATE)
+    private val _group = MutableStateFlow<GroupSchedule?>(null)
+    /** The schedule behind the group code, when one has been entered. */
+    val group: StateFlow<GroupSchedule?> = _group
+
+    /** Phone meetings plus the group's own, as reminders see them. */
+    fun reminderList(): List<PhoneMeeting> {
+        val g = _group.value
+        val mine = g?.meetings?.map { PhoneMeeting("grp:" + it.id, it.time, g.tz, listOf(it.day), it.title, "other", it.men, "", "", it.note, null) }.orEmpty()
+        return _meetings.value + mine
+    }
+
+    /** "ok", "wrong" (the code is not right) or "offline". On success the schedule is kept on this phone. */
+    suspend fun unlock(raw: String): String = withContext(Dispatchers.IO) {
+        val code = raw.trim().uppercase()
+        try {
+            http.newCall(Request.Builder().url("https://anchorwave.app/api/local?code=" + Uri.encode(code)).build()).execute().use { r ->
+                if (r.code == 403) return@withContext "wrong"
+                if (!r.isSuccessful) return@withContext "offline"
+                val text = r.body?.string() ?: return@withContext "offline"
+                val schedule = json.decodeFromString<GroupSchedule>(text)
+                groupFile.writeText(text)
+                groupPrefs.edit().putString("code", code).apply()
+                _group.value = schedule
+                "ok"
+            }
+        } catch (_: Throwable) { "offline" }
+    }
+
+    fun forgetGroup() {
+        groupFile.delete()
+        groupPrefs.edit().remove("code").apply()
+        _group.value = null
+    }
     fun script(id: String?): MeetingScript? = id?.let { i -> base.scripts.firstOrNull { it.id == i } }
 
     fun start() {
         scope.launch(Dispatchers.IO) {
+            runCatching { if (groupFile.exists()) _group.value = json.decodeFromString<GroupSchedule>(groupFile.readText()) }
+            // If the group has changed its code, the saved schedule is no longer shown.
+            groupPrefs.getString("code", null)?.let { code -> if (unlock(code) == "wrong") forgetGroup() }
             runCatching { if (patchFile.exists()) apply(json.decodeFromString<MeetingsPatch>(patchFile.readText())) }
             runCatching {
                 val text = http.newCall(Request.Builder().url("https://anchorwave.app/api/meetings").build()).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return@runCatching

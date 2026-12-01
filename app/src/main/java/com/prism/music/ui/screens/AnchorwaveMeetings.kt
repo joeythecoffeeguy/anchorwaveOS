@@ -30,6 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -62,6 +64,7 @@ import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -127,6 +130,7 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
     val nav = LocalNavigator.current
     val context = LocalContext.current
     val list by c.meetings.meetings.collectAsState()
+    var tab by rememberSaveable { mutableStateOf("Phone") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     var open by remember { mutableStateOf<Occurrence?>(null) }
@@ -154,6 +158,12 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
             IconButton(onClick = { nav.back() }) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back") }
             Text("Meetings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
         }
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            listOf("Phone", "My group").forEachIndexed { i, t ->
+                SegmentedButton(selected = tab == t, onClick = { tab = t }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(t) }
+            }
+        }
+        if (tab == "My group") { GroupTab(bottomPadding); return@Column }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Today", "Men’s", "Study").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
         }
@@ -306,5 +316,112 @@ fun AnchorwaveRemindersScreen(bottomPadding: Dp) {
             confirmButton = { TextButton(onClick = { needPermission(); Reminders.setDaily(context, true, state.hour, state.minute); refresh(); picking = false }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
         )
+    }
+}
+
+
+private fun openLink(context: android.content.Context, link: String) {
+    // Only https links are opened, in the browser or the Zoom app.
+    if (!link.startsWith("https://", ignoreCase = true)) return
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private fun clock(time: String): String = runCatching { java.time.LocalTime.parse(time).format(TIME_FORMAT) }.getOrDefault(time)
+
+/** "My group": the schedule behind your group's code. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GroupTab(bottomPadding: Dp) {
+    val c = LocalContainer.current
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val group by c.meetings.group.collectAsState()
+    var code by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val g = group
+    if (g == null) {
+        Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(16.dp))
+            Text("Your group’s schedule", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Light)
+            Text("Enter the code your group gave you. It is kept on this phone, and nothing else about you is sent.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = code, onValueChange = { code = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(12); message = null }, singleLine = true,
+                label = { Text("Group code") }, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters),
+            )
+            message?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
+            Button(
+                onClick = { busy = true; scope.launch { message = when (c.meetings.unlock(code)) { "wrong" -> "That code isn’t right."; "offline" -> "Couldn’t reach the server. Try again with a connection."; else -> null }; busy = false } },
+                enabled = code.length >= 3 && !busy, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().height(52.dp),
+            ) { Text(if (busy) "Checking…" else "Show my group") }
+        }
+        return
+    }
+    var day by rememberSaveable { mutableStateOf(java.time.LocalDate.now().let { if (it.dayOfWeek == java.time.DayOfWeek.SUNDAY) 0 else it.dayOfWeek.value }) }
+    var open by remember { mutableStateOf<com.prism.music.data.anchorwave.GroupMeeting?>(null) }
+    var picked by remember { mutableStateOf(Reminders.settings(context).picked) }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val letters = listOf("S", "M", "T", "W", "T", "F", "S")
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
+            Text(g.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (g.updated.isNotBlank()) Text("Updated ${g.updated}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            letters.forEachIndexed { d, l ->
+                val on = day == d
+                Surface(shape = RoundedCornerShape(16.dp), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.clickable { day = d }) {
+                    Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(l, fontWeight = FontWeight.Bold, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                        Text(g.meetings.count { it.day == d }.toString(), style = MaterialTheme.typography.labelSmall, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        g.notes[day.toString()]?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        val today = remember(g, day) { g.meetings.filter { it.day == day }.sortedBy { it.time } }
+        LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding + 8.dp)) {
+            if (today.isEmpty()) item { Text("No meetings listed for this day.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
+            items(today, key = { it.id }) { m ->
+                Row(Modifier.fillMaxWidth().clickable { open = m }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(clock(m.time), style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(78.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(m.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                            if (m.men) Text("  MEN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            if (m.women) Text("  WOMEN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(m.place + if (m.note.isNotBlank()) " · ${m.note}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (m.link != null && m.link.startsWith("https://", true)) Button(onClick = { openLink(context, m.link) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)) { Text("Join") }
+                }
+            }
+            item { TextButton(onClick = { c.meetings.forgetGroup() }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Use a different code") } }
+        }
+    }
+    open?.let { m ->
+        ModalBottomSheet(onDismissRequest = { open = null }) {
+            val id = "grp:" + m.id
+            Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
+                Text(m.title, style = MaterialTheme.typography.headlineSmall)
+                Text(listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")[m.day] + " · " + clock(m.time), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.padding(vertical = 14.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Where", color = MaterialTheme.colorScheme.onSurfaceVariant); Text(m.place, fontWeight = FontWeight.SemiBold) }
+                        if (m.note.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text("Note", color = MaterialTheme.colorScheme.onSurfaceVariant); Text(m.note, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+                if (m.link != null && m.link.startsWith("https://", true)) Button(onClick = { openLink(context, m.link) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Join online") }
+                OutlinedButton(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= 33 && id !in picked) askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        Reminders.togglePicked(context, id); picked = Reminders.settings(context).picked
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) { Text(if (id in picked) "Reminder on" else "Remind me") }
+                Text("Join opens the meeting’s link in your browser or Zoom. Only links starting with https are opened.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+            }
+        }
     }
 }
