@@ -1,2 +1,2 @@
 # What's new
-- App icon: all 12 choices (Settings → Appearance → App icon) now show Anchorwave's anchor and ripple, in a colour for each style
+- Anchorwave no longer appears on Android TV and Google TV (its old music screens could not play the talks)
