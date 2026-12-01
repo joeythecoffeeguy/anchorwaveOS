@@ -23,10 +23,16 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platforms;android-36" "build-tools;36.0.0"
       - name: Build the app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANCHORWAVE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANCHORWAVE_KEYSTORE_PASSWORD }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          # A release build (much faster than a debug one), signed with the public test key.
-          printf 'storeFile=test-signing/anchorwave-test.jks\nstorePassword=anchorwave-test\nkeyAlias=anchorwave\nkeyPassword=anchorwave-test\n' > keystore.properties
+          # Releases are signed with the private Anchorwave key kept in GitHub's secrets. Without it the build stops:
+          # it must never fall back to a key that anyone could have.
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then echo "The release key is not set up (see SIGNING.md)"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/anchorwave-release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=anchorwave\nkeyPassword=%s\n' "$RUNNER_TEMP/anchorwave-release.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
           N=${{ github.run_number }}
           ./gradlew :app:assembleRelease --console=plain -PappVersionCode=$((100 + N)) -PappVersionName=1.0.$N
       - name: Keep the app file
