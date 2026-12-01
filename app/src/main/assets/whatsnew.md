@@ -1,4 +1,6 @@
 # What's new
-- Videos: a Videos tile in Library, with the Sober Cast and Odomtology YouTube channels. Watch in YouTube's own player, Listen as sound only, or Open in YouTube
-- The whole channel history is read in the background, so more videos appear over the first minutes
-- Videos are searchable: a Videos filter in Search, and videos in the top results
+- Privacy: Google cloud backup is off, so your check-ins, contacts and listening history stay on this phone
+- Removed leftover permissions (camera, display over other apps, full-screen notifications)
+- Links to a talk (anchorwave.app/t/...) and to a Meeting Room (anchorwave.app/r/...) open in the app
+- Reminders come back after an update, a restart, or a time or time-zone change
+- Anchorwave no longer shows up for YouTube Music links or in every app's Share list

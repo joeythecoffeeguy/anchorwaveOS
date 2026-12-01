@@ -18,8 +18,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Blend: scanning a friend's code (asked for only then). Phones without a camera can still paste one. -->
-    <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Song recognition: listens only while its screen is open (asked for on first use). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -30,11 +28,6 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Only to open Android's "uninstall Prism?" prompt when moving to the newly signed Prism. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <!-- Prism's lock screen (off by default; asked for only when it's turned on). Android lets a screen start from the
-         background only with "Display over other apps", which is the only reason it's here: Prism never draws over
-         other apps. The full-screen intent is the fallback when that isn't allowed: it comes up later, as the phone wakes. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!-- Prism TV (1.8.0): the same APK on Android TV and Google TV. A TV has no touchscreen, often no Wi-Fi (Ethernet),
          camera or autofocus; none of them is needed (microphone and camera are declared above). -->
@@ -57,7 +50,7 @@
 
     <application
         android:name=".PrismApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:banner="@drawable/tv_banner"
@@ -70,8 +63,13 @@
         android:theme="@style/Theme.Prism"
         tools:targetApi="36">
         <receiver android:name="com.prism.music.data.anchorwave.ReminderReceiver" android:exported="false" />
-        <receiver android:name="com.prism.music.data.anchorwave.ReminderBootReceiver" android:exported="true">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        <receiver android:name="com.prism.music.data.anchorwave.ReminderBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
         </receiver>
 
         <!-- Profiling from adb: only the side-by-side test copy ("Prism Dev", build.gradle.kts). -->
@@ -104,18 +102,13 @@
                 <action android:name="android.intent.action.MUSIC_PLAYER" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Links to a talk or a Meeting Room, shared from Anchorwave. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="music.youtube.com" />
-            </intent-filter>
-            <!-- YouTube / YouTube Music links shared from other apps ("Play in Prism"). -->
-            <intent-filter android:label="@string/open_in_prism">
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
+                <data android:scheme="https" android:host="anchorwave.app" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="anchorwave.app" android:pathPrefix="/r/" />
             </intent-filter>
             <!-- Looks (1.7.3): a .prismlook file (a zip) sent to Prism or opened with it. -->
             <intent-filter android:label="@string/open_in_prism">
@@ -133,17 +126,6 @@
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="application/ogg" />
                 <data android:mimeType="application/x-flac" />
-            </intent-filter>
-            <!-- Last.fm's sign-in page sends the browser back here with a token (1.7.8). -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="prism" android:host="lastfm" />
-                <!-- Back from Spotify's authorize page (1.8.1): its loopback answer sends the browser here. -->
-                <data android:scheme="prism" android:host="spotify" />
-                <!-- A Prism TV's pairing QR code (1.8.0). -->
-                <data android:scheme="prism" android:host="pair" />
             </intent-filter>
         </activity>
 

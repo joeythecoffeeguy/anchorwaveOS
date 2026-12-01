@@ -1400,6 +1400,18 @@ private fun handleDeepLink(uri: Uri, nav: Navigator, c: AppContainer) {
     val list = uri.getQueryParameter("list")
     val path = uri.pathSegments
     when {
+        // A link to a talk shared from Anchorwave (anchorwave.app/t/<id>): it plays.
+        uri.scheme == "https" && uri.host == "anchorwave.app" && path.firstOrNull() == "t" && path.size > 1 -> {
+            val id = com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX + path[1]
+            c.scope.launch(Dispatchers.Main) {
+                c.anchorwave.songs.value.firstOrNull { it.id == id }?.let { song ->
+                    c.player.playTapped(listOf(song), 0, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.LIBRARY, "Shared talk"))
+                    nav.openPlayer()
+                }
+            }
+        }
+        // A Meeting Room link (anchorwave.app/r/<code>): the Meeting Room, to enter the code.
+        uri.scheme == "https" && uri.host == "anchorwave.app" && path.firstOrNull() == "r" -> nav.go("aw-room")
         // A Prism TV's QR code, read by the phone's camera (1.8.0): pairs with that TV (and offers it the sign-in).
         uri.scheme == "prism" && uri.host == "pair" -> c.handoff.pairFromLink(uri)
         // Back from Last.fm's page in the browser, with the token it gave for this listener (#133).
