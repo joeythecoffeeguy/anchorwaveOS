@@ -21,6 +21,8 @@ for m in re.finditer(r'<node[^>]*?(?:text|content-desc)="%s"[^>]*?bounds="\[(\d+
 PY
 }
 echo "=== running? ==="; adb shell pidof com.anchorwave.android || echo "NOT RUNNING"
+shot 00-first-open
+tap_text "Skip"; sleep 2
 shot 01-home
 adb shell input tap 540 1500; sleep 2   # play the first row, if the list is there
 tap_text "Search"; sleep 3; shot 02-search
