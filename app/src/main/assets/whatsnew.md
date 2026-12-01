@@ -9,3 +9,4 @@
 - Watching a video pauses the talk, works in landscape, and blocks advertising and tracking addresses
 - Reminders for your group come back after an update or restart; the app no longer announces "your year in music"
 - Wording and branding fixes in every language
+- Releases are now signed with a private key, so only the owner can make a real update
