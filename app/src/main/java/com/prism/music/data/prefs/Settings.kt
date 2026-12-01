@@ -1940,7 +1940,7 @@ data class AppSettings(
     val navStyle: NavBarStyle = NavBarStyle.FLOATING,
     val navLabels: NavLabels = NavLabels.ALWAYS,
     val navHideOnScroll: Boolean = true,
-    val navTabs: List<NavTab> = listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH, NavTab.REPLAY),
+    val navTabs: List<NavTab> = listOf(NavTab.HOME, NavTab.SEARCH, NavTab.LIBRARY, NavTab.SETTINGS),
     /** Tabs given their own names (1.7.6); the rest keep theirs. */
     val tabNames: Map<NavTab, String> = emptyMap(),
     val navBarSize: NavBarSize = NavBarSize.STANDARD,

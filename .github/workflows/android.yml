@@ -22,12 +22,14 @@ jobs:
       - name: Build the app
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          ./gradlew :app:assembleDebug --console=plain
+          # A release build (much faster than a debug one), signed with the public test key.
+          printf 'storeFile=test-signing/anchorwave-test.jks\nstorePassword=anchorwave-test\nkeyAlias=anchorwave\nkeyPassword=anchorwave-test\n' > keystore.properties
+          ./gradlew :app:assembleRelease --console=plain
       - name: Keep the app file
         uses: actions/upload-artifact@v4
         with:
           name: anchorwave-android-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
       - name: Free the memory the build used
         run: |
           ./gradlew --stop || true
@@ -48,7 +50,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072
-          script: bash .github/scripts/native-smoke.sh ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk
+          script: bash .github/scripts/native-smoke.sh ${{ github.workspace }}/app/build/outputs/apk/release/app-release.apk
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

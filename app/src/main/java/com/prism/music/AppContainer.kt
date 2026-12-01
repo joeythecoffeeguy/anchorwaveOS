@@ -330,6 +330,9 @@ class AppContainer(val app: Application) {
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        // Anchorwave only talks to Anchorwave's own servers (and the public Drive file a talk may play from).
+        // Anything else is refused here, so no third-party service ever hears from the app.
+        .addInterceptor(com.prism.music.data.anchorwave.OnlyAnchorwave)
         .apply { TestHooks.network?.let(::addInterceptor) }
         .build()
     /**

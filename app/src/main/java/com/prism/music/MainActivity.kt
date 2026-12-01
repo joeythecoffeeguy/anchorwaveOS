@@ -557,7 +557,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         // Decided once: the tab Prism opens on is the root every other tab sits on, and the welcome
         // screen is a real destination, so signing in from it navigates inside a graph that already exists.
         val root = remember { (settings.startTab.takeIf { it in settings.navTabs } ?: settings.navTabs.first()).tab().route }
-        val start = remember { if (!settings.onboarded && !settings.isLoggedIn) Routes.WELCOME else root }
+        // Anchorwave has no account and no welcome sign-in: it opens straight on the talks.
+        val start = remember { if (!settings.onboarded) c.settings.setOnboarded(true); root }
         val goRoot: () -> Unit = {
             navController.navigate(root) {
                 popUpTo(navController.graph.id) { inclusive = true }
@@ -745,10 +746,10 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             Beside { CollectionScreen(CollectionType.MIX, it.arguments?.getString("id")!!, null, bottomPadding) }
                         }
                         composable(Routes.HOME) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveHomeScreen(bottomPadding) } }
-                        composable(Routes.SEARCH) { ScreenBackdrop(BackdropScreen.SEARCH) { SearchScreen(bottomPadding) } }
-                        composable(Routes.LIBRARY) { ScreenBackdrop(BackdropScreen.LIBRARY) { LibraryScreen(bottomPadding) } }
+                        composable(Routes.SEARCH) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveSearchScreen(bottomPadding) } }
+                        composable(Routes.LIBRARY) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.AnchorwaveLibraryScreen(bottomPadding) } }
                         composable(Routes.REPLAY) { ScreenBackdrop(BackdropScreen.REPLAY) { ReplayScreen(bottomPadding) } }
-                        composable(Routes.SETTINGS) { ScreenBackdrop(BackdropScreen.SETTINGS) { SettingsScreen(bottomPadding) } }
+                        composable(Routes.SETTINGS) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveSettingsScreen(bottomPadding) } }
                         composable(
                             Routes.BACKGROUNDS + "?player={player}",
                             listOf(navArgument("player") { type = NavType.BoolType; defaultValue = false }),
