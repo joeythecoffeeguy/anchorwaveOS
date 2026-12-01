@@ -772,7 +772,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable(Routes.TODAY) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTodayScreen(bottomPadding) } }
                         composable(Routes.HOME) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveHomeScreen(bottomPadding) } }
                         composable(Routes.SEARCH) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveSearchScreen(bottomPadding) } }
-                        composable(Routes.LIBRARY) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.AnchorwaveLibraryScreen(bottomPadding) } }
+                        composable(Routes.LIBRARY) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.LibraryScreen(bottomPadding) } }
                         composable(Routes.REPLAY) { ScreenBackdrop(BackdropScreen.REPLAY) { ReplayScreen(bottomPadding) } }
                         composable(Routes.SETTINGS) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveSettingsScreen(bottomPadding) } }
                         composable(

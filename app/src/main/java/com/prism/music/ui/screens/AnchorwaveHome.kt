@@ -46,6 +46,7 @@ import java.util.Calendar
 @Composable
 fun AnchorwaveHomeScreen(bottomPadding: Dp) {
     val c = LocalContainer.current
+    val nav = com.prism.music.ui.LocalNavigator.current
     val scope = rememberCoroutineScope()
     val talks = c.anchorwave
     val all by talks.songs.collectAsState()
@@ -68,12 +69,11 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
-            greeting,
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Light,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
-        )
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(greeting, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
+            // As on Prism's Home: a round button to the podcasts.
+            com.prism.music.ui.components.RoundAction(com.prism.music.ui.theme.PrismIcons.Podcasts, "Podcasts") { nav.go(com.prism.music.ui.Routes.PODCASTS) }
+        }
         Text(
             "Recovery talks, kept private",
             style = MaterialTheme.typography.bodyMedium,

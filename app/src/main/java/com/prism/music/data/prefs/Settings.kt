@@ -598,7 +598,7 @@ data class HomePrefs(
     /** The round Customize button at the top of Home (beside Podcasts); separate from the one at the bottom. */
     val customizeTopButton: Boolean = true,
     /** The Podcasts button at the top of Home. Off, Podcasts opens from a Library tile instead (#28). */
-    val podcastsButton: Boolean = true,
+    val podcastsButton: Boolean = false,
 )
 
 /** Library's views, columns, tabs and tiles (1.8.7: moved out of [AppSettings] into a group of their own). */
@@ -1475,7 +1475,7 @@ enum class LibraryTile(val label: String) {
 
     companion object {
         /** A new install's tiles: all but those added later, so nobody's Library changes on its own. */
-        val initial = entries - HISTORY - UPLOADS - SAVED - ARTISTS
+        val initial = listOf(LIKED, DOWNLOADS, REPLAY, HISTORY, PODCASTS)
 
         /** What the tile editor offers: Uploads only to an account that has some. */
         fun offered(hasUploads: Boolean) = if (hasUploads) entries else entries - UPLOADS

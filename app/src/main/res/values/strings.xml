@@ -219,7 +219,7 @@
     <string name="no_flac_mp3_or_m4a_files">No FLAC, MP3 or M4A files to save lyrics into</string>
     <string name="no_lyrics_found_for_this_song">No lyrics found for this song</string>
     <string name="no_lyrics_found_for_these_songs">No lyrics found for these songs</string>
-    <string name="liked_songs">Liked talks</string>
+    <string name="liked_songs">Favourite talks</string>
     <string name="album">Album</string>
     <string name="artist">Artist</string>
     <string name="playlist">Playlist</string>
@@ -3863,8 +3863,8 @@
     <string name="tour_1885_also_likes">Songs you like stay liked while YouTube Music catches up</string>
     <!-- Counts (1.7.9): each language gives its own forms (Polish and Arabic have more than English). -->
     <plurals name="n_songs">
-        <item quantity="one">%d song</item>
-        <item quantity="other">%d songs</item>
+        <item quantity="one">%d talk</item>
+        <item quantity="other">%d talks</item>
     </plurals>
     <plurals name="likes_not_on_youtube">
         <item quantity="one">YouTube Music didn\'t save %d of your likes. It stays as you set it in Anchorwave.</item>
