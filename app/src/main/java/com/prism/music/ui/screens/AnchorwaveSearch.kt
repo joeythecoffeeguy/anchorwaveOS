@@ -313,3 +313,16 @@ fun AnchorwaveTopicScreen(id: String, bottomPadding: Dp) {
         }
     }
 }
+
+
+/** The Topics tab inside Library (Prism's Library with one more page): every topic as a tile. */
+@Composable
+fun LibraryTopicsPage(bottomPadding: Dp) {
+    val c = LocalContainer.current
+    val nav = LocalNavigator.current
+    val entries by c.anchorwave.entries.collectAsState()
+    val topics = remember(entries) { Topics.withTalks(entries) }
+    LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(topics) { (t, n) -> TopicTile(t, Modifier.fillMaxWidth().height(96.dp), n) { nav.go("aw-topic/${t.id}") } }
+    }
+}

@@ -227,11 +227,14 @@ fun LibraryScreen(bottomPadding: Dp) {
     if (newSmart) com.prism.music.ui.components.SmartEditorSheet(null) { newSmart = false }
     val tagList by c.tags.summaries.collectAsState()
     val tabs = (if (tagList.isEmpty()) LibTab.entries - LibTab.TAGS else LibTab.entries) - LibTab.ALBUMS
-    val startPage = remember { tabs.indexOfFirst { it.name == settings.library.startTab }.coerceAtLeast(0).coerceAtMost(tabs.size - 1) }
-    val pager = rememberPagerState(initialPage = startPage) { tabs.size }
+    // Anchorwave: a Topics page after Lists and Talks, which is not one of Prism's tabs.
+    val topicsAt = 2
+    fun tabAt(page: Int): LibTab? = when { page == topicsAt -> null; page > topicsAt -> tabs[page - 1]; else -> tabs[page] }
+    val startPage = remember { tabs.indexOfFirst { it.name == settings.library.startTab }.coerceAtLeast(0).coerceAtMost(tabs.size - 1).let { if (it >= topicsAt) it + 1 else it } }
+    val pager = rememberPagerState(initialPage = startPage) { tabs.size + 1 }
     // Each of Playlists, Albums and Artists can be a list or a grid of its own (1.7.6).
     fun listFor(tab: LibTab) = (settings.library.views[tab.name] ?: settings.library.view) == com.prism.music.data.prefs.LibraryView.LIST
-    val viewTab = tabs[pager.currentPage].takeIf { it == LibTab.PLAYLISTS || it == LibTab.ALBUMS || it == LibTab.ARTISTS }
+    val viewTab = tabAt(pager.currentPage)?.takeIf { it == LibTab.PLAYLISTS || it == LibTab.ALBUMS || it == LibTab.ARTISTS }
     val asList = listFor(viewTab ?: LibTab.PLAYLISTS)
     val pinned by c.library.pinned.collectAsState()
     val folders by c.prismLibrary.folders.collectAsState()
@@ -512,10 +515,11 @@ fun LibraryScreen(bottomPadding: Dp) {
             ) { c.settings.setLibraryTabView(viewTab.name, if (asList) com.prism.music.data.prefs.LibraryView.GRID else com.prism.music.data.prefs.LibraryView.LIST) }
             if (com.prism.music.data.prefs.NavTab.SETTINGS !in settings.navTabs) com.prism.music.ui.components.RoundAction(PrismIcons.SettingsFilled, tr(R.string.settings)) { nav.go(Routes.SETTINGS) }
         }
-        PagerChips(tabs.map { it.label }, pager)
+        PagerChips(tabs.map { it.label }.toMutableList().apply { add(topicsAt, "Topics") }, pager)
 
         HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1) { page ->
-            val tab = tabs[page]
+            val tab = tabAt(page)
+            if (tab == null) { LibraryTopicsPage(bottomPadding); return@HorizontalPager }
             @Suppress("NAME_SHADOWING") val asList = listFor(tab)
             val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             // Swapping playlists and tiles: back to the top, or the list would stay on the tile it showed and hide what moved above.
