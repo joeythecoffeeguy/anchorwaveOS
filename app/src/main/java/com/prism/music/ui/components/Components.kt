@@ -97,6 +97,12 @@ import com.prism.music.ui.theme.ink3
 import androidx.compose.foundation.border
 import kotlinx.coroutines.launch
 
+/** The six tile colours of Anchorwave's talks (from, to). */
+private val TALK_TILES = listOf(
+    Color(0xFF7C5CE0) to Color(0xFF5236B0), Color(0xFFF2B25C) to Color(0xFFD9822B), Color(0xFF5C8DE8) to Color(0xFF3566C8),
+    Color(0xFF3CC4AD) to Color(0xFF139384), Color(0xFFE8736C) to Color(0xFFB8404A), Color(0xFF8E6CF0) to Color(0xFF3566C8),
+)
+
 @Composable
 fun Artwork(
     url: String?,
@@ -106,6 +112,24 @@ fun Artwork(
     placeholderIcon: ImageVector = PrismIcons.Song,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // An Anchorwave talk: a coloured tile with the speaker's initials, drawn here (nothing to download).
+    if (url != null && url.startsWith(com.prism.music.data.anchorwave.AnchorwaveTalks.TILE_PREFIX)) {
+        val parts = url.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.TILE_PREFIX).split("/")
+        val pair = TALK_TILES[(parts.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, TALK_TILES.lastIndex)]
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier.clip(shape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(pair.first, pair.second))),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Text(
+                parts.firstOrNull().orEmpty(),
+                color = Color.White,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth.coerceAtMost(maxHeight) * 0.34f).toSp() },
+                maxLines = 1,
+            )
+        }
+        return
+    }
     Box(
         modifier
             .clip(shape)

@@ -97,6 +97,7 @@ class AnchorwaveTalks(
                 artists = e.speaker?.let { listOf(ArtistRef(it)) } ?: emptyList(),
                 album = e.year?.let { AlbumRef(it.toString()) },
                 durationSec = lengths[e.id] ?: 0,
+                thumbnail = TILE_PREFIX + initialsOf(e.speaker ?: e.title) + "/" + colourOf(e.speaker ?: e.title),
             )
         }
         _state.value = State.READY
@@ -113,5 +114,20 @@ class AnchorwaveTalks(
         /** A talk's song id: this, then its Drive file id. It starts with "local:" so the player treats it as a file. */
         const val PREFIX = "local:aw:"
         fun isTalk(id: String) = id.startsWith(PREFIX)
+
+        /** A talk's "cover" is drawn by the app, not downloaded: a coloured tile with the speaker's initials. */
+        const val TILE_PREFIX = "aw-tile://"
+        const val TILE_COLOURS = 6
+
+        fun initialsOf(name: String): String {
+            val words = name.replace(".", "").trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            return when {
+                words.isEmpty() -> "♪"
+                words.size == 1 -> words[0].take(2).uppercase()
+                else -> (words.first().take(1) + words.last().take(1)).uppercase()
+            }
+        }
+
+        fun colourOf(seed: String): Int = (seed.hashCode().let { it xor (it ushr 15) } and 0x7fffffff) % TILE_COLOURS
     }
 }

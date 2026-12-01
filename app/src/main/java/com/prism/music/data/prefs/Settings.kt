@@ -1326,7 +1326,7 @@ enum class PlayerButton(val label: String) {
 
     companion object {
         /** As 1.7 had it: lyrics, the music video and the queue. */
-        val DEFAULT = listOf(LYRICS, VIDEO, QUEUE)
+        val DEFAULT = listOf(SPEED, SLEEP, DOWNLOAD, QUEUE)
         const val MIN = 3
         const val MAX = 6
     }
@@ -1342,7 +1342,7 @@ enum class SessionButton(val label: String) {
 
     companion object {
         /** As 1.7 had them (like and shuffle beside play on the phone). */
-        val DEFAULT = listOf(LIKE, SHUFFLE, REPEAT, CAR_LYRICS, RADIO, DISLIKE)
+        val DEFAULT = listOf(BACK_10, AHEAD_30, LIKE)
     }
 }
 

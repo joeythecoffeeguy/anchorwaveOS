@@ -86,12 +86,10 @@ object FirstSteps {
      * new install never gets the history, only later releases' What's new (D9).
      */
     fun load(context: Context, returning: Boolean) {
-        val p = prefs(context)
-        if (!p.contains(PREF) && !returning && Tour.seenVersion(context) == 0) {
-            p.edit().putInt(PREF, DUE).apply()
-            Tour.markSeen(context)
-        }
-        pending = p.getInt(PREF, 0) == DUE
+        // Anchorwave has no tour of Prism's features: it is always treated as done, and "What's new" as seen.
+        prefs(context).edit().putInt(PREF, DONE).apply()
+        Tour.markSeen(context)
+        pending = false
     }
 
     /** Finished or skipped: never again. */
