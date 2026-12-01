@@ -35,46 +35,6 @@ import com.prism.music.ui.Routes
 import com.prism.music.ui.components.SongRow
 import com.prism.music.ui.theme.LocalContainer
 
-/** Search: type a speaker, a title or a year, and the talks narrow down as you type. */
-@Composable
-fun AnchorwaveSearchScreen(bottomPadding: Dp) {
-    val c = LocalContainer.current
-    val songs by c.anchorwave.songs.collectAsState()
-    val current by c.player.currentSong.collectAsState()
-    var query by rememberSaveable { mutableStateOf("") }
-    val words = remember(query) { query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() } }
-    val found = remember(songs, words) {
-        if (words.isEmpty()) songs
-        else songs.filter { s ->
-            val hay = (s.title + " " + s.artistText + " " + (s.album?.title ?: "")).lowercase()
-            words.all { it in hay }
-        }
-    }
-    val source = QueueSource(QueueKind.LIBRARY, "Search")
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text("Search", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            singleLine = true,
-            placeholder = { Text("Speaker, title or year") },
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        Text(
-            if (words.isEmpty()) "${songs.size} talks" else "${found.size} found",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
-            itemsIndexed(found, key = { _, s -> s.id }) { i, s ->
-                SongRow(s, playing = current?.id == s.id, showAlbum = false) { c.player.playTapped(found, i, source) }
-            }
-        }
-    }
-}
-
 /** Library: the talks you have kept, and the ones saved on this phone. */
 @Composable
 fun AnchorwaveLibraryScreen(bottomPadding: Dp) {

@@ -761,6 +761,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("aw-meetings") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveMeetingsScreen(bottomPadding) } }
                         composable("aw-script/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry -> com.prism.music.ui.screens.AnchorwaveScriptScreen(entry.arguments?.getString("id").orEmpty()) }
                         composable("aw-room") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveRoomScreen(bottomPadding) } }
+                        composable("aw-topics") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTopicsScreen(bottomPadding) } }
+                        composable("aw-topic/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTopicScreen(entry.arguments?.getString("id").orEmpty(), bottomPadding) } }
                         composable("aw-reminders") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveRemindersScreen(bottomPadding) } }
                         composable("aw-update") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveUpdateScreen() } }
                         composable("aw-updates") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveUpdatesSettingsScreen() } }

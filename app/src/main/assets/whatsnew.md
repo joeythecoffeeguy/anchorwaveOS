@@ -1,3 +1,4 @@
 # What's new
-- Settings wording now fits talks: songs are talks, artists are speakers, albums are series, playlists are lists, music is audio and lyrics are the transcript
-- Nothing was moved or removed in Settings
+- Topics: browse talks by topic (New here, The Twelve Steps, Personal Stories, Sobriety and more), on Search and on Listen
+- Search is new: recent searches, speakers, topics, and results sorted into Top results, Talks, Speakers and Topics
+- Each topic has its own page with Play all and Shuffle

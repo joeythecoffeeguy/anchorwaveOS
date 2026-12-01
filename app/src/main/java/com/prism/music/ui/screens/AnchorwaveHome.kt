@@ -110,6 +110,7 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
                         Button(onClick = { c.player.playQueue(songs, 0, source) }, modifier = Modifier.weight(1f)) { Text("Play") }
                         OutlinedButton(onClick = { c.player.playQueue(songs, 0, source, shuffle = true) }, modifier = Modifier.weight(1f)) { Text("Shuffle") }
                     }
+                    TopicsStrip()
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("All", "Short", "Long", "Steps").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
                     }

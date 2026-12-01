@@ -50,6 +50,9 @@ class AnchorwaveTalks(
     private val _songs = MutableStateFlow<List<Song>>(emptyList())
     /** Every talk, in the order of the folder. */
     val songs: StateFlow<List<Song>> = _songs
+    private val _entries = MutableStateFlow<List<Entry>>(emptyList())
+    /** The same talks as the catalog lists them (fellowship, title, year), for working out topics. */
+    val entries: StateFlow<List<Entry>> = _entries
     private val _state = MutableStateFlow(State.LOADING)
     val state: StateFlow<State> = _state
     @Volatile private var base = "https://audio.anchorwave.app/"
@@ -92,6 +95,7 @@ class AnchorwaveTalks(
     private fun get(url: String): String? = http.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.string() else null }
 
     private fun publish(entries: List<Entry>) {
+        _entries.value = entries
         _songs.value = entries.map { e ->
             Song(
                 id = PREFIX + e.id,
