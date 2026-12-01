@@ -676,6 +676,8 @@ fun LibraryScreen(bottomPadding: Dp) {
                                 LibraryTile.SAVED -> item(key = "tile-saved") { ShortcutTile(tr(R.string.saved_while_playing), tr(R.string.saved_while_playing_tile), PrismIcons.DownloadDone, asList) { nav.go(Routes.SAVED) } }
                             }
                         }
+                        // Anchorwave: Videos from the speakers' YouTube channels.
+                        item(key = "tile-videos") { ShortcutTile("Videos", "Sober Cast, Odomtology", PrismIcons.Video, asList) { nav.go("aw-videos") } }
                       }
                       val folderTile: @Composable (com.prism.music.data.PlaylistFolder) -> Unit = { f ->
                             val first = f.playlists.firstNotNullOfOrNull { id -> myPlaylists.firstOrNull { com.prism.music.data.PrismLibrary.samePlaylist(it.id, id) } }

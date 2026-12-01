@@ -161,6 +161,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
         }
     }
     val shows by c.rssPodcasts.shows.collectAsState()
+    val videos by c.videos.items.collectAsState()
     // Podcasts: words like "podcast" only mean "look in the podcasts"; the rest must match a show or an episode.
     val askedPodcasts = words.any { it == "podcast" || it == "podcasts" }
     val pw = remember(words) { words.filter { it != "podcast" && it != "podcasts" } }
@@ -179,6 +180,9 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
             }
         }.sortedWith(compareBy<Triple<RssShow, RssEpisode, Int>> { it.third }.thenByDescending { it.second.publishedAt ?: 0L }).take(200).map { it.first to it.second }
     }
+    val videoHits = remember(videos, words) {
+        if (words.isEmpty()) emptyList() else videos.filter { v -> val hay = (v.title + " " + v.channel).lowercase(); pw.all { it in hay } && (pw.isNotEmpty() || words.any { it == "video" || it == "videos" }) }.take(300)
+    }
     val epSongs = remember(epHits) { epHits.map { (sh, e) -> e.song(sh) } }
     val topicHits = remember(topics, words) { topics.filter { (t, _) -> words.isNotEmpty() && words.all { it in t.title.lowercase() } } }
     val speakerHits = remember(speakers, words) { speakers.filter { (n, _) -> words.isNotEmpty() && words.all { it in n.lowercase() } } }
@@ -195,7 +199,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
             value = query,
             onValueChange = { query = it; if (it.isBlank()) chip = 0 },
             singleLine = true,
-            placeholder = { Text("Talks, speakers, topics, podcasts") },
+            placeholder = { Text("Talks, speakers, topics, podcasts, videos") },
             trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = ""; chip = 0 }) { Text("✕") } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { saveRecent(query) }),
@@ -221,6 +225,19 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                     SectionHeader("Topics") { nav.go("aw-topics") }
                     TopicsRow(topics.map { it }) { nav.go("aw-topic/${it.id}") }
                 }
+                if (videos.isNotEmpty()) item {
+                    SectionHeader("Videos") { nav.go("aw-videos") }
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(videos.take(10).size) { i ->
+                            val v = videos[i]
+                            Column(Modifier.width(168.dp).clickable { nav.go("aw-watch/${v.id}") }) {
+                                Artwork(v.thumbnail, Modifier.width(168.dp).height(94.dp), RoundedCornerShape(12.dp))
+                                Text(v.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                                Text(v.channel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
                 if (shows.isNotEmpty()) item {
                     SectionHeader("Podcasts") { nav.go(Routes.PODCASTS) }
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -236,7 +253,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
             }
         } else {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Top results", "Talks", "Speakers", "Topics", "Podcasts").forEachIndexed { i, t -> FilterChip(selected = chip == i, onClick = { chip = i }, label = { Text(t, maxLines = 1) }) }
+                listOf("Top results", "Talks", "Speakers", "Topics", "Podcasts", "Videos").forEachIndexed { i, t -> FilterChip(selected = chip == i, onClick = { chip = i }, label = { Text(t, maxLines = 1) }) }
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                 when (chip) {
@@ -250,6 +267,10 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                             Box(Modifier.size(52.dp).background(SpeakerColours[(name.hashCode() and 0x7fffffff) % SpeakerColours.size], CircleShape), contentAlignment = Alignment.Center) { Text(AnchorwaveTalks.initialsOf(name), color = Color.White, fontWeight = FontWeight.SemiBold) }
                             Column { Text(name, style = MaterialTheme.typography.titleMedium); Text("$n talks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
+                    }
+                    5 -> {
+                        if (videoHits.isEmpty()) item { Text(if (videos.isEmpty()) "Videos are still loading." else "No video matches.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)) }
+                        items(videoHits.size, key = { "v" + videoHits[it].id }) { i -> VideoRow(videoHits[i]) { saveRecent(query); nav.go("aw-watch/${videoHits[i].id}") } }
                     }
                     4 -> {
                         if (showHits.isNotEmpty()) { item { SectionHeader("Shows") }; items(showHits.size) { i -> ShowRow(showHits[i]) { nav.go(Routes.podcast(showHits[i].id)) } } }
@@ -307,6 +328,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                             }
                         }
                         if (epHits.isNotEmpty()) { item { SectionHeader("Podcast episodes") { chip = 4 } }; itemsIndexed(epSongs.take(5), key = { _, s -> "pe" + s.id }) { i, s -> SongRow(s, playing = current?.id == s.id, showAlbum = false) { playEpisode(i) } } }
+                        if (videoHits.isNotEmpty()) { item { SectionHeader("Videos") { chip = 5 } }; items(videoHits.take(3).size, key = { "tv" + videoHits[it].id }) { i -> VideoRow(videoHits[i]) { saveRecent(query); nav.go("aw-watch/${videoHits[i].id}") } } }
                         if (found.isNotEmpty()) item { SectionHeader("Talks") { chip = 1 } }
                         itemsIndexed(found.take(6), key = { _, s -> "t" + s.id }) { i, s -> SongRow(s, playing = current?.id == s.id, showAlbum = false) { playFound(i) } }
                     }

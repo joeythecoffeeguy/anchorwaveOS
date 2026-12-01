@@ -73,7 +73,7 @@ fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                 Column(Modifier.padding(20.dp)) {
                     Text("No account needed", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("No ads, no tracking. Anchorwave connects to anchorwave.app, and to a podcast’s own server only for the podcasts you open.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
+                    Text("No ads, no tracking. Anchorwave connects to anchorwave.app, to a podcast’s own server for the podcasts you open, and to YouTube only for Videos.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                 }
             }
             LibraryCard("Reminders", "Daily check-in and meetings") { nav.go("aw-reminders") }

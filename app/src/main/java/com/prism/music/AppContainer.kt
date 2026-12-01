@@ -542,6 +542,8 @@ class AppContainer(val app: Application) {
     val meetings by lazy { com.prism.music.data.anchorwave.MeetingsRepo(app, http, scope).also { it.start() } }
     /** The Meeting Room (turn order and timer for a meeting on a phone line or Zoom). */
     val room by lazy { com.prism.music.data.anchorwave.MeetingRoomClient(app, http, scope) }
+    /** Videos from YouTube channels of speakers (watch, or listen as audio). */
+    val videos by lazy { com.prism.music.data.anchorwave.AnchorwaveVideos(app, http, innerTube, scope) }
     /** The people to call in a hard moment, kept on this phone. */
     val contacts by lazy { com.prism.music.data.anchorwave.TrustedContacts(app) }
     /** Today: the sobriety date and check-ins, kept on this phone. */

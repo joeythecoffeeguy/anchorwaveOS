@@ -11,10 +11,13 @@ import java.io.IOException
 object OnlyAnchorwave : Interceptor {
     private val allowed = listOf("anchorwave.app", "drive.usercontent.google.com", "drive.google.com")
 
+    /** Only for Videos (YouTube channels of speakers): the channel feeds and pages, the pictures, and the audio. */
+    private val youtube = listOf("youtube.com", "ytimg.com", "googlevideo.com", "youtubei.googleapis.com", "jnn-pa.googleapis.com")
+
     /** GitHub, only for Anchorwave's own update check and download (they say who they are in the User-Agent). */
     private val updateHosts = listOf("api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
 
-    fun allows(host: String): Boolean = allowed.any { host == it || host.endsWith(".$it") }
+    fun allows(host: String): Boolean = (allowed + youtube).any { host == it || host.endsWith(".$it") }
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val host = chain.request().url.host
