@@ -1122,6 +1122,13 @@ private fun PlayerButtonGlyph(
         PlayerButton.ADD_TO_PLAYLIST -> BottomGlyph(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), false, { onButton(b) }, width)
         PlayerButton.SHARE -> BottomGlyph(PrismIcons.Share, tr(R.string.share), false, { onButton(b) }, width, enabled = !s.isLocal)
         PlayerButton.EQUALIZER -> BottomGlyph(PrismIcons.Equalizer, tr(R.string.equalizer), false, { onButton(b) }, width)
+        // A talk's written transcript and AI summary, once they have been made for it.
+        PlayerButton.TRANSCRIPT, PlayerButton.SUMMARY -> {
+            val ready by c.anchorwave.ready.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(s.id) { if (com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(s.id)) c.anchorwave.refreshReady() }
+            val has = com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(s.id) && s.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX) in ready
+            BottomGlyph(if (b == PlayerButton.TRANSCRIPT) PrismIcons.Lyrics else PrismIcons.Info, if (b == PlayerButton.TRANSCRIPT) "Transcript" else "Summary", false, { onButton(b) }, width, enabled = has)
+        }
     }
 }
 

@@ -50,6 +50,31 @@ class AnchorwaveTalks(
     private val _songs = MutableStateFlow<List<Song>>(emptyList())
     /** Every talk, in the order of the folder. */
     val songs: StateFlow<List<Song>> = _songs
+    @Serializable
+    data class TalkText(
+        val id: String = "", val title: String = "", val summary: String? = null, val points: List<String>? = null,
+        val topics: List<String>? = null, val segments: List<kotlinx.serialization.json.JsonArray> = emptyList(),
+    )
+
+    private val _ready = MutableStateFlow<Set<String>>(emptySet())
+    /** Drive ids of the talks that have a transcript and summary so far (they are made a few at a time). */
+    val ready: StateFlow<Set<String>> = _ready
+    private val textDir = File(context.filesDir, "aw-text")
+
+    suspend fun refreshReady() = withContext(Dispatchers.IO) {
+        runCatching { get("https://anchorwave.app/api/talks/ready")?.let { _ready.value = json.decodeFromString<List<String>>(it).toSet() } }
+    }
+
+    /** A talk's transcript and summary: the saved copy, else fetched once from anchorwave.app. Null when there is none yet. */
+    suspend fun text(driveId: String): TalkText? = withContext(Dispatchers.IO) {
+        val f = File(textDir, "$driveId.json")
+        runCatching { if (f.exists()) return@withContext json.decodeFromString<TalkText>(f.readText()) }
+        val body = runCatching { get("https://anchorwave.app/api/talk/$driveId") }.getOrNull() ?: return@withContext null
+        val parsed = runCatching { json.decodeFromString<TalkText>(body) }.getOrNull() ?: return@withContext null
+        runCatching { textDir.mkdirs(); f.writeText(body) }
+        parsed
+    }
+
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
     /** The same talks as the catalog lists them (fellowship, title, year), for working out topics. */
     val entries: StateFlow<List<Entry>> = _entries
@@ -65,6 +90,7 @@ class AnchorwaveTalks(
     fun start() {
         if (started) return
         started = true
+        scope.launch { refreshReady() }
         scope.launch {
             withContext(Dispatchers.IO) {
                 runCatching { if (cacheFile.exists()) publish(json.decodeFromString<List<Entry>>(cacheFile.readText())) }

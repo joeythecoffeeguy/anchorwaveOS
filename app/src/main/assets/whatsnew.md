@@ -1,4 +1,3 @@
 # What's new
-- Topics: browse talks by topic (New here, The Twelve Steps, Personal Stories, Sobriety and more), on Search and on Listen
-- Search is new: recent searches, speakers, topics, and results sorted into Top results, Talks, Speakers and Topics
-- Each topic has its own page with Play all and Shuffle
+- Transcript and Summary buttons on the player: a transcript that follows the audio (tap a line to jump), and a short summary with key points
+- They are being made a few talks a day, so a button lights up on each talk once its text is ready

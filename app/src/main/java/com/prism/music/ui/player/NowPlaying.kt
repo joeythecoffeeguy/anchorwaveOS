@@ -358,6 +358,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
+    var showSummary by remember { mutableStateOf(false) }
     var showTiming by remember { mutableStateOf(false) }
     var showSing by remember { mutableStateOf(false) }
     // Opened from the player's own buttons (1.7.4): where the sound goes, a playlist to add to, sharing.
@@ -797,6 +798,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             com.prism.music.data.prefs.PlayerButton.ADD_TO_PLAYLIST -> showPlaylists = true
             com.prism.music.data.prefs.PlayerButton.SHARE -> showShare = true
             com.prism.music.data.prefs.PlayerButton.SPEED -> showSpeed = true
+            com.prism.music.data.prefs.PlayerButton.SUMMARY -> showSummary = true
+            com.prism.music.data.prefs.PlayerButton.TRANSCRIPT -> { onCollapse(); nav.go("aw-transcript/" + song.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX)) }
             // Sing on (with the lyrics opening) or off; the download sheet the first time.
             com.prism.music.data.prefs.PlayerButton.SING -> {
                 if (c.sing.engineReady() && !c.sing.on.value) openLyrics()
@@ -809,6 +812,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
 
     // The sheets that open over the player (in immersive mode too).
     val playerSheets = @Composable {
+        if (showSummary) com.prism.music.ui.screens.AnchorwaveSummarySheet(song) { showSummary = false }
         if (showProviders) LyricsProviderSheet(lyricsState) { showProviders = false }
         if (showActions) PlayerOptionsSheet(
             song,
