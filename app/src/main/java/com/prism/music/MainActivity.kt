@@ -170,6 +170,7 @@ open class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         container.updates.check()
+        runCatching { com.prism.music.widget.DayWidgets.refresh(this); com.prism.music.widget.NextMeetingWidgets.refresh(this) }
     }
     private val deepLink = MutableStateFlow<Uri?>(null)
 

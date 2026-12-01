@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Day count (2×2): "Day N" and this week's check-in dots. Tap opens Anchorwave. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_panel"
+    android:backgroundTint="#FF14213A"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="10dp">
+    <TextView
+        android:id="@+id/day_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_day_label"
+        android:textColor="#B3FFFFFF"
+        android:textSize="11sp"
+        android:letterSpacing="0.12" />
+    <TextView
+        android:id="@+id/day_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Day 1"
+        android:textColor="#FFFFFFFF"
+        android:textSize="30sp"
+        android:textStyle="bold"
+        android:fontFamily="serif" />
+    <TextView
+        android:id="@+id/day_dots"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="○ ○ ○ ○ ○ ○ ○"
+        android:textColor="#FF7FB2FF"
+        android:textSize="12sp" />
+</LinearLayout>
