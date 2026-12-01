@@ -42,6 +42,7 @@ fun AnchorwaveLibraryScreen(bottomPadding: Dp) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         Text("Library", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 16.dp))
         LibraryCard("Favourites", "Talks you have hearted") { nav.go(Routes.liked()) }
+        LibraryCard("Podcasts", "Speaker shows from podcasts, played from their own servers") { nav.go(Routes.PODCASTS) }
         LibraryCard("Downloads", "Talks saved on this phone, to hear without a connection") { nav.go("aw-downloads") }
     }
 }
@@ -72,7 +73,7 @@ fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                 Column(Modifier.padding(20.dp)) {
                     Text("No account needed", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("No ads, no tracking. Anchorwave only connects to anchorwave.app.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
+                    Text("No ads, no tracking. Anchorwave connects to anchorwave.app, and to a podcast’s own server only for the podcasts you open.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                 }
             }
             LibraryCard("Reminders", "Daily check-in and meetings") { nav.go("aw-reminders") }

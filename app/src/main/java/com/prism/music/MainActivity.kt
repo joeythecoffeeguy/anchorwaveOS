@@ -530,6 +530,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         // Reminders are set again each time the app opens, so they follow the latest meeting list.
         LaunchedEffect(Unit) { com.prism.music.data.anchorwave.Reminders.schedule(c.app, c.meetings.reminderList()) }
         LaunchedEffect(Unit) { c.room.resume() }
+        LaunchedEffect(Unit) { com.prism.music.data.anchorwave.PodcastSeed.run(c) }
         // The daily update check follows its setting, and a new version shows what's new once.
         LaunchedEffect(Unit) {
             com.prism.music.data.anchorwave.AutoUpdate.apply(c.app)
