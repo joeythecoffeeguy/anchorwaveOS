@@ -59,6 +59,11 @@ import com.prism.music.data.anchorwave.AnchorwaveTalks
 import com.prism.music.data.anchorwave.Topic
 import com.prism.music.data.anchorwave.Topics
 import com.prism.music.data.model.Song
+import com.prism.music.data.podcast.RssEpisode
+import com.prism.music.data.podcast.RssShow
+import com.prism.music.data.podcast.song
+import com.prism.music.ui.Routes
+import com.prism.music.ui.components.Artwork
 import com.prism.music.playback.QueueKind
 import com.prism.music.playback.QueueSource
 import com.prism.music.ui.LocalNavigator
@@ -155,12 +160,33 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
             words.all { it in hay }
         }
     }
+    val shows by c.rssPodcasts.shows.collectAsState()
+    // Podcasts: words like "podcast" only mean "look in the podcasts"; the rest must match a show or an episode.
+    val askedPodcasts = words.any { it == "podcast" || it == "podcasts" }
+    val pw = remember(words) { words.filter { it != "podcast" && it != "podcasts" } }
+    val showHits = remember(shows, words) {
+        if (words.isEmpty()) emptyList()
+        else shows.filter { sh -> val hay = (sh.title + " " + (sh.author ?: "") + " " + (sh.description ?: "")).lowercase(); pw.all { it in hay } && (pw.isNotEmpty() || askedPodcasts) }
+    }
+    val epHits: List<Pair<RssShow, RssEpisode>> = remember(shows, words) {
+        if (pw.isEmpty()) emptyList()
+        else shows.flatMap { sh -> sh.episodes.map { sh to it } }.mapNotNull { (sh, e) ->
+            val title = (e.title + " " + sh.title).lowercase()
+            when {
+                pw.all { it in title } -> Triple(sh, e, 0)
+                pw.all { it in (title + " " + (e.description ?: "").lowercase()) } -> Triple(sh, e, 1)
+                else -> null
+            }
+        }.sortedWith(compareBy<Triple<RssShow, RssEpisode, Int>> { it.third }.thenByDescending { it.second.publishedAt ?: 0L }).take(200).map { it.first to it.second }
+    }
+    val epSongs = remember(epHits) { epHits.map { (sh, e) -> e.song(sh) } }
     val topicHits = remember(topics, words) { topics.filter { (t, _) -> words.isNotEmpty() && words.all { it in t.title.lowercase() } } }
     val speakerHits = remember(speakers, words) { speakers.filter { (n, _) -> words.isNotEmpty() && words.all { it in n.lowercase() } } }
     val source = QueueSource(QueueKind.LIBRARY, "Search")
     fun saveRecent(q: String) { if (q.isNotBlank()) { recent = (listOf(q.trim()) + recent.filter { !it.equals(q.trim(), true) }).take(8); saveRecents(context, recent) } }
     fun playFound(i: Int) { saveRecent(query); c.player.playTapped(found, i, source) }
     fun openTopic(t: Topic) { saveRecent(query); nav.go("aw-topic/${t.id}") }
+    fun playEpisode(i: Int) { saveRecent(query); c.player.playTapped(epSongs, i, QueueSource(QueueKind.LIBRARY, "Podcasts")) }
     fun songsBy(name: String) = songs.filter { it.artists.firstOrNull()?.name == name }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -169,7 +195,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
             value = query,
             onValueChange = { query = it; if (it.isBlank()) chip = 0 },
             singleLine = true,
-            placeholder = { Text("Speaker, title, topic or year") },
+            placeholder = { Text("Talks, speakers, topics, podcasts") },
             trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = ""; chip = 0 }) { Text("✕") } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { saveRecent(query) }),
@@ -195,10 +221,22 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                     SectionHeader("Topics") { nav.go("aw-topics") }
                     TopicsRow(topics.map { it }) { nav.go("aw-topic/${it.id}") }
                 }
+                if (shows.isNotEmpty()) item {
+                    SectionHeader("Podcasts") { nav.go(Routes.PODCASTS) }
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(shows.size) { i ->
+                            val sh = shows[i]
+                            Column(Modifier.width(112.dp).clickable { nav.go(Routes.podcast(sh.id)) }) {
+                                Artwork(sh.image, Modifier.size(112.dp), RoundedCornerShape(16.dp), placeholderIcon = PrismIcons.Podcasts)
+                                Text(sh.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                            }
+                        }
+                    }
+                }
             }
         } else {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Top results", "Talks", "Speakers", "Topics").forEachIndexed { i, t -> FilterChip(selected = chip == i, onClick = { chip = i }, label = { Text(t, maxLines = 1) }) }
+                listOf("Top results", "Talks", "Speakers", "Topics", "Podcasts").forEachIndexed { i, t -> FilterChip(selected = chip == i, onClick = { chip = i }, label = { Text(t, maxLines = 1) }) }
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                 when (chip) {
@@ -212,6 +250,11 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                             Box(Modifier.size(52.dp).background(SpeakerColours[(name.hashCode() and 0x7fffffff) % SpeakerColours.size], CircleShape), contentAlignment = Alignment.Center) { Text(AnchorwaveTalks.initialsOf(name), color = Color.White, fontWeight = FontWeight.SemiBold) }
                             Column { Text(name, style = MaterialTheme.typography.titleMedium); Text("$n talks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
+                    }
+                    4 -> {
+                        if (showHits.isNotEmpty()) { item { SectionHeader("Shows") }; items(showHits.size) { i -> ShowRow(showHits[i]) { nav.go(Routes.podcast(showHits[i].id)) } } }
+                        if (epHits.isNotEmpty()) { item { SectionHeader("Episodes") }; itemsIndexed(epSongs, key = { _, s -> "e" + s.id }) { i, s -> SongRow(s, playing = current?.id == s.id, showAlbum = false) { playEpisode(i) } } }
+                        if (showHits.isEmpty() && epHits.isEmpty()) item { Text(if (shows.isEmpty()) "No podcasts are added yet." else "No show or episode matches.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)) }
                     }
                     3 -> item {
                         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -227,17 +270,19 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     when {
                                         top != null -> TopicTile(top.first, Modifier.size(88.dp), onClick = { openTopic(top.first) })
+                                        top == null && speakerHits.isEmpty() && showHits.isNotEmpty() -> Artwork(showHits[0].image, Modifier.size(88.dp), RoundedCornerShape(16.dp), placeholderIcon = PrismIcons.Podcasts)
                                         speakerHits.isNotEmpty() -> Box(Modifier.size(88.dp).background(SpeakerColours[(speakerHits[0].first.hashCode() and 0x7fffffff) % SpeakerColours.size], CircleShape), contentAlignment = Alignment.Center) { Text(AnchorwaveTalks.initialsOf(speakerHits[0].first), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold) }
                                         else -> Box(Modifier.size(88.dp).background(SpeakerColours[0], RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Text(AnchorwaveTalks.initialsOf(found.firstOrNull()?.artistText ?: "?"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold) }
                                     }
                                     Column(Modifier.weight(1f)) {
                                         Text("TOP RESULT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
-                                        Text(top?.first?.title ?: speakerHits.firstOrNull()?.first ?: found.firstOrNull()?.title ?: "No match", style = MaterialTheme.typography.titleLarge, maxLines = 2)
-                                        Text(if (top != null) "Topic · ${top.second} talks" else if (speakerHits.isNotEmpty()) "Speaker · ${speakerHits[0].second} talks" else found.firstOrNull()?.artistText.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(top?.first?.title ?: speakerHits.firstOrNull()?.first ?: showHits.firstOrNull()?.title ?: found.firstOrNull()?.title ?: epHits.firstOrNull()?.second?.title ?: "No match", style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                                        Text(if (top != null) "Topic · ${top.second} talks" else if (speakerHits.isNotEmpty()) "Speaker · ${speakerHits[0].second} talks" else if (showHits.isNotEmpty()) "Podcast · ${showHits[0].episodes.size} episodes" else found.firstOrNull()?.artistText.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     val playable: List<Song> = when {
                                         top != null -> Topics.talksIn(top.first, entries, songs)
                                         speakerHits.isNotEmpty() -> songsBy(speakerHits[0].first)
+                                        showHits.isNotEmpty() -> showHits[0].episodes.take(30).map { it.song(showHits[0]) }
                                         else -> found.take(1)
                                     }
                                     if (playable.isNotEmpty()) Button(onClick = { saveRecent(query); c.player.playQueue(playable, 0, source) }, shape = CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) { Text("▶", fontSize = 16.sp) }
@@ -249,6 +294,19 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                             SectionHeader("Speakers") { chip = 2 }
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(speakerHits.take(12).size) { i -> SpeakerCircle(speakerHits[i].first, speakerHits[i].second) { query = speakerHits[i].first; chip = 1 } } }
                         }
+                        if (showHits.isNotEmpty()) item {
+                            SectionHeader("Podcasts") { chip = 4 }
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(showHits.size) { i ->
+                                    val sh = showHits[i]
+                                    Column(Modifier.width(112.dp).clickable { nav.go(Routes.podcast(sh.id)) }) {
+                                        Artwork(sh.image, Modifier.size(112.dp), RoundedCornerShape(16.dp), placeholderIcon = PrismIcons.Podcasts)
+                                        Text(sh.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                                    }
+                                }
+                            }
+                        }
+                        if (epHits.isNotEmpty()) { item { SectionHeader("Podcast episodes") { chip = 4 } }; itemsIndexed(epSongs.take(5), key = { _, s -> "pe" + s.id }) { i, s -> SongRow(s, playing = current?.id == s.id, showAlbum = false) { playEpisode(i) } } }
                         if (found.isNotEmpty()) item { SectionHeader("Talks") { chip = 1 } }
                         itemsIndexed(found.take(6), key = { _, s -> "t" + s.id }) { i, s -> SongRow(s, playing = current?.id == s.id, showAlbum = false) { playFound(i) } }
                     }
@@ -324,5 +382,17 @@ fun LibraryTopicsPage(bottomPadding: Dp) {
     val topics = remember(entries) { Topics.withTalks(entries) }
     LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(topics) { (t, n) -> TopicTile(t, Modifier.fillMaxWidth().height(96.dp), n) { nav.go("aw-topic/${t.id}") } }
+    }
+}
+
+
+@Composable
+private fun ShowRow(show: RssShow, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Artwork(show.image, Modifier.size(56.dp), RoundedCornerShape(12.dp), placeholderIcon = PrismIcons.Podcasts)
+        Column(Modifier.weight(1f)) {
+            Text(show.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            Text(listOfNotNull(show.author, "${show.episodes.size} episodes").joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
     }
 }
