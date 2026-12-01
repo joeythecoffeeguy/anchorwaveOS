@@ -1,0 +1,117 @@
+package com.prism.music.data.anchorwave
+
+import android.content.Context
+import android.net.Uri
+import com.prism.music.data.model.AlbumRef
+import com.prism.music.data.model.ArtistRef
+import com.prism.music.data.model.Song
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+
+/**
+ * Anchorwave's recovery talks: the list comes from anchorwave.app (which reads the public Drive folder and shows
+ * only a first name and last initial), and each talk plays from Anchorwave's own storage when it has a copy there,
+ * otherwise from Drive. A talk is an ordinary "local" song to the player (its id starts with [PREFIX]), so none of
+ * the player's lookups go anywhere but to the audio file itself.
+ */
+class AnchorwaveTalks(
+    private val context: Context,
+    private val http: OkHttpClient,
+    private val scope: CoroutineScope,
+) {
+    @Serializable
+    data class Entry(
+        val id: String,
+        val number: Int? = null,
+        val fellowships: List<String> = emptyList(),
+        val speaker: String? = null,
+        val title: String,
+        val year: Int? = null,
+        val location: String? = null,
+    )
+
+    enum class State { LOADING, READY, FAILED }
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val cacheFile = File(context.filesDir, "anchorwave-catalog.json")
+    private val _songs = MutableStateFlow<List<Song>>(emptyList())
+    /** Every talk, in the order of the folder. */
+    val songs: StateFlow<List<Song>> = _songs
+    private val _state = MutableStateFlow(State.LOADING)
+    val state: StateFlow<State> = _state
+    @Volatile private var base = "https://audio.anchorwave.app/"
+    @Volatile private var lengths: Map<String, Int> = emptyMap()
+    @Volatile private var started = false
+
+    /** Reads the saved list first, so the app opens with talks even offline, then asks for a fresh one. */
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { if (cacheFile.exists()) publish(json.decodeFromString<List<Entry>>(cacheFile.readText())) }
+            }
+            refresh()
+        }
+    }
+
+    suspend fun refresh() = withContext(Dispatchers.IO) {
+        try {
+            runCatching {
+                val manifest = get("https://anchorwave.app/api/audio")?.let { json.parseToJsonElement(it).jsonObject }
+                if (manifest != null) {
+                    manifest["base"]?.jsonPrimitive?.content?.takeIf { it.startsWith("https://") && it.endsWith("/") }?.let { base = it }
+                    lengths = (manifest["talks"] as? JsonObject)?.mapNotNull { (k, v) -> v.jsonPrimitive.intOrNull?.let { k to it } }?.toMap().orEmpty()
+                }
+            }
+            val text = get("https://anchorwave.app/api/catalog") ?: error("catalog")
+            val entries = json.decodeFromString<List<Entry>>(text)
+            if (entries.isEmpty()) error("empty")
+            runCatching { cacheFile.writeText(text) }
+            publish(entries)
+        } catch (_: Throwable) {
+            if (_songs.value.isEmpty()) _state.value = State.FAILED
+        }
+    }
+
+    private fun get(url: String): String? = http.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.string() else null }
+
+    private fun publish(entries: List<Entry>) {
+        _songs.value = entries.map { e ->
+            Song(
+                id = PREFIX + e.id,
+                title = e.title,
+                artists = e.speaker?.let { listOf(ArtistRef(it)) } ?: emptyList(),
+                album = e.year?.let { AlbumRef(it.toString()) },
+                durationSec = lengths[e.id] ?: 0,
+            )
+        }
+        _state.value = State.READY
+    }
+
+    /** Where a talk plays from: Anchorwave's own copy when there is one, otherwise the Drive file. */
+    fun uriFor(songId: String): Uri {
+        val id = songId.removePrefix(PREFIX)
+        return if ((lengths[id] ?: 0) > 0) Uri.parse("$base$id.mp3")
+        else Uri.parse("https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t")
+    }
+
+    companion object {
+        /** A talk's song id: this, then its Drive file id. It starts with "local:" so the player treats it as a file. */
+        const val PREFIX = "local:aw:"
+        fun isTalk(id: String) = id.startsWith(PREFIX)
+    }
+}
