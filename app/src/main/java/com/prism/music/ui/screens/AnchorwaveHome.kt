@@ -16,6 +16,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -43,7 +48,16 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
     val c = LocalContainer.current
     val scope = rememberCoroutineScope()
     val talks = c.anchorwave
-    val songs by talks.songs.collectAsState()
+    val all by talks.songs.collectAsState()
+    var filter by rememberSaveable { mutableStateOf("All") }
+    val songs = remember(all, filter) {
+        when (filter) {
+            "Short" -> all.filter { it.durationSec in 1..2400 }
+            "Long" -> all.filter { it.durationSec > 2400 }
+            "Steps" -> all.filter { it.title.contains("step", ignoreCase = true) }
+            else -> all
+        }
+    }
     val state by talks.state.collectAsState()
     val current by c.player.currentSong.collectAsState()
     val source = QueueSource(QueueKind.LIBRARY, "Talks")
@@ -67,10 +81,10 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 12.dp),
         )
         when {
-            songs.isEmpty() && state == AnchorwaveTalks.State.LOADING -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            all.isEmpty() && state == AnchorwaveTalks.State.LOADING -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator()
             }
-            songs.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            all.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Couldn’t load the talks", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text("Check your connection and try again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -95,6 +109,9 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { c.player.playQueue(songs, 0, source) }, modifier = Modifier.weight(1f)) { Text("Play") }
                         OutlinedButton(onClick = { c.player.playQueue(songs, 0, source, shuffle = true) }, modifier = Modifier.weight(1f)) { Text("Shuffle") }
+                    }
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("All", "Short", "Long", "Steps").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
                     }
                     Text(
                         "${songs.size} talks",

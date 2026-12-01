@@ -360,6 +360,32 @@ fun PlayerOptionsSheet(
         toast(tr(R.string.marked_at_d_02d).format(at / 60_000, at / 1000 % 60))
     })
 
+    // Anchorwave talks: only what makes sense for a talk (see Features.TALK_MENU). Prism's other lines are still in the
+    // code above, just not offered for a talk.
+    if (com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(song.id)) {
+        val talks = c.anchorwave
+        val driveId = song.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX)
+        val savedNow = driveId in talks.downloads.saved.collectAsState().value
+        val busyNow = driveId in talks.downloads.busy.collectAsState().value
+        put(
+            MenuAction.DOWNLOAD,
+            ActionItem(
+                PrismIcons.Download,
+                if (savedNow) "Saved on this phone" else if (busyNow) "Saving…" else "Download",
+                value = if (savedNow) "Tap to remove" else null, active = savedNow, keepOpen = true,
+            ) { if (savedNow) talks.downloads.remove(driveId) else talks.downloads.save(driveId) },
+        )
+        put(
+            MenuAction.SPEED_PITCH,
+            ActionItem(
+                PrismIcons.Speed, tr(R.string.speed_pitch_2),
+                value = if (musicSpeed == 1f) null else com.prism.music.ui.screens.speedText(musicSpeed),
+                active = musicSpeed != 1f, onClick = onSpeedPitch,
+            ),
+        )
+        items.keys.retainAll(com.prism.music.data.anchorwave.Features.TALK_MENU)
+    }
+
     val layout = settings.view.parts.menuLayout(items.keys, settings.menuFolds())
     var moreOpen by remember { mutableStateOf(false) }
     ActionSheet(com.prism.music.data.PlaylistCovers.artOf(song), onDismiss) { close ->

@@ -55,6 +55,8 @@ class AnchorwaveTalks(
     @Volatile private var base = "https://audio.anchorwave.app/"
     @Volatile private var lengths: Map<String, Int> = emptyMap()
     @Volatile private var started = false
+    /** Talks saved on this phone. */
+    val downloads = TalkDownloads(context, http, scope) { remoteFor(it) }
 
     /** Reads the saved list first, so the app opens with talks even offline, then asks for a fresh one. */
     fun start() {
@@ -103,11 +105,14 @@ class AnchorwaveTalks(
         _state.value = State.READY
     }
 
-    /** Where a talk plays from: Anchorwave's own copy when there is one, otherwise the Drive file. */
+    private fun remoteFor(driveId: String): Uri =
+        if ((lengths[driveId] ?: 0) > 0) Uri.parse("$base$driveId.mp3")
+        else Uri.parse("https://drive.usercontent.google.com/download?id=$driveId&export=download&confirm=t")
+
+    /** Where a talk plays from: the copy saved on this phone, else Anchorwave's own copy, else the Drive file. */
     fun uriFor(songId: String): Uri {
         val id = songId.removePrefix(PREFIX)
-        return if ((lengths[id] ?: 0) > 0) Uri.parse("$base$id.mp3")
-        else Uri.parse("https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t")
+        return if (downloads.has(id)) Uri.fromFile(downloads.fileOf(id)) else remoteFor(id)
     }
 
     companion object {

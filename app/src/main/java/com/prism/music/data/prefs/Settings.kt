@@ -1243,7 +1243,8 @@ enum class LocalSection(val label: String) {
 }
 
 enum class NavTab(val label: String) {
-    HOME(tr(R.string.home)), SEARCH(tr(R.string.search)), LIBRARY(tr(R.string.library)), REPLAY(tr(R.string.replay_2)), SETTINGS(tr(R.string.settings)), LOCAL(tr(R.string.local_files)),
+    /** Anchorwave: "Today" is the first tab; the talks list is "Listen" (it is still stored as HOME). */
+    TODAY("Today"), HOME("Listen"), SEARCH(tr(R.string.search)), LIBRARY(tr(R.string.library)), REPLAY(tr(R.string.replay_2)), SETTINGS(tr(R.string.settings)), LOCAL(tr(R.string.local_files)),
     // 1.7.6: any of these pages as a tab too.
     DOWNLOADS(tr(R.string.downloads)), LIKED(tr(R.string.liked_songs)), PODCASTS(tr(R.string.podcasts));
 
@@ -1940,7 +1941,7 @@ data class AppSettings(
     val navStyle: NavBarStyle = NavBarStyle.FLOATING,
     val navLabels: NavLabels = NavLabels.ALWAYS,
     val navHideOnScroll: Boolean = true,
-    val navTabs: List<NavTab> = listOf(NavTab.HOME, NavTab.SEARCH, NavTab.LIBRARY, NavTab.SETTINGS),
+    val navTabs: List<NavTab> = listOf(NavTab.TODAY, NavTab.HOME, NavTab.SEARCH, NavTab.LIBRARY, NavTab.SETTINGS),
     /** Tabs given their own names (1.7.6); the rest keep theirs. */
     val tabNames: Map<NavTab, String> = emptyMap(),
     val navBarSize: NavBarSize = NavBarSize.STANDARD,
@@ -1953,7 +1954,7 @@ data class AppSettings(
     val localSections: List<LocalSection> = LocalSection.entries.toList(),
     /** Local files → Songs' order (a name from the page's sort list). */
     val localSort: String = "TITLE",
-    val startTab: NavTab = NavTab.HOME,
+    val startTab: NavTab = NavTab.TODAY,
     val miniPlayerStyle: MiniPlayerStyle = MiniPlayerStyle.CARD,
     val miniSkipButtons: Boolean = true,
     /** The mini player's previous button (off by default: swiping right goes back too). */

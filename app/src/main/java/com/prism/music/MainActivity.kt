@@ -379,7 +379,8 @@ internal data class Tab(val route: String, val label: String, val icon: ImageVec
 private fun NavTab.tab(name: String? = null): Tab {
     val label = name ?: label
     return when (this) {
-        NavTab.HOME -> Tab(Routes.HOME, label, PrismIcons.Home, PrismIcons.HomeFilled)
+        NavTab.TODAY -> Tab(Routes.TODAY, label, PrismIcons.Home, PrismIcons.HomeFilled)
+        NavTab.HOME -> Tab(Routes.HOME, label, PrismIcons.Headphones, PrismIcons.Headphones)
         NavTab.SEARCH -> Tab(Routes.SEARCH, label, PrismIcons.Search, PrismIcons.SearchBold)
         NavTab.LIBRARY -> Tab(Routes.LIBRARY, label, PrismIcons.Library, PrismIcons.LibraryFilled)
         NavTab.REPLAY -> Tab(Routes.REPLAY, label, PrismIcons.Replay, PrismIcons.ReplayFilled)
@@ -745,6 +746,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("mix/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
                             Beside { CollectionScreen(CollectionType.MIX, it.arguments?.getString("id")!!, null, bottomPadding) }
                         }
+                        composable("aw-downloads") { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.AnchorwaveDownloadsScreen(bottomPadding) } }
+                        composable(Routes.TODAY) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTodayScreen(bottomPadding) } }
                         composable(Routes.HOME) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveHomeScreen(bottomPadding) } }
                         composable(Routes.SEARCH) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveSearchScreen(bottomPadding) } }
                         composable(Routes.LIBRARY) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.AnchorwaveLibraryScreen(bottomPadding) } }

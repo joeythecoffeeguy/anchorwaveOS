@@ -188,7 +188,7 @@ internal fun BackupAboutContent(
             LinkRow(tr(R.string.back_up), info = tr(R.string.settings_library_replay_sign_in_you), action = true, onClick = backup)
             LinkRow(tr(R.string.restore_from_a_backup), info = tr(R.string.replaces_what_the_backup_holds_then), action = true, onClick = restore)
         }
-        group(tr(R.string.about_updates)) {
+        if (com.prism.music.data.anchorwave.Features.UPDATE_CHECK) group(tr(R.string.about_updates)) {
             LinkRow(
                 tr(R.string.check_for_updates), value = updateCheckValue(check, offered?.version),
                 info = tr(R.string.prism_also_checks_on_its_own), enabled = check != UpdateCheck.Asking, action = true,
@@ -200,7 +200,7 @@ internal fun BackupAboutContent(
             }
         }
         // The update itself, installed from here (#201): the same card as Home's, which needs Home to be a tab.
-        if (offered != null) item(BACKUP_ABOUT_UPDATE) {
+        if (com.prism.music.data.anchorwave.Features.UPDATE_CHECK && offered != null) item(BACKUP_ABOUT_UPDATE) {
             // The card brings its own 16 dp gutters; the page already has them.
             Box(
                 Modifier.testTag(BACKUP_ABOUT_UPDATE).layout { measurable, constraints ->
@@ -214,29 +214,33 @@ internal fun BackupAboutContent(
         group(tr(R.string.about_3), info = tr(R.string.about_data_info)) {
             // 1.8.7.6 Support Prism (plan-1.8.7.6 §4.1 S1–S3): Ko-fi opens in the browser, Prism never contacts it; the
             // switch is the listener's word (nothing checks it) and turns every ask off; the names are shipped in the app.
+            if (com.prism.music.data.anchorwave.Features.DONATION_ASKS) {
             LinkRow(tr(R.string.support_prism), value = KOFI, info = tr(R.string.support_prism_info), external = true) { SupportAsks.openKofi(uri) }
             SwitchRow(
                 tr(R.string.i_ve_supported_prism), s.behavior.supported, info = tr(R.string.i_ve_supported_prism_info),
                 icon = if (s.behavior.supported) com.prism.music.ui.theme.PrismIcons.Heart else null,
             ) { c.settings.setSupported(it) }
             LinkRow(tr(R.string.supporters), value = tr(R.string.supporters_line)) { nav.go(Routes.SUPPORTERS) }
+            }
             // The installed version is the Updates row's value line (and the root's); this one is where Prism comes from.
             LinkRow(tr(R.string.source_code), value = tr(R.string.open_on_github), external = true) { runCatching { uri.openUri(SOURCE_URL) } }
             // 1.8.8 (plan-tour.md D6): the Guide, every tour card by topic, in place of "Take the tour".
-            LinkRow(tr(R.string.guide), info = tr(R.string.guide_info)) { nav.go(Routes.GUIDE) }
+            if (com.prism.music.data.anchorwave.Features.PRISM_TOUR) LinkRow(tr(R.string.guide), info = tr(R.string.guide_info)) { nav.go(Routes.GUIDE) }
             LinkRow(tr(R.string.open_source_licenses), value = tr(R.string.gpl_3_0_or_later)) { nav.go(Routes.settings(SettingsSection.LICENSES.key)) }
             // Debug builds only, so it's left out of Settings search (named title: SettingsIndexTest skips it).
-            if (BuildConfig.DEBUG) LinkRow(title = tr(R.string.design_gallery), info = tr(R.string.every_component_of_the_redesign_in)) { nav.go(Routes.DESIGN_GALLERY) }
+            if (com.prism.music.data.anchorwave.Features.DESIGN_GALLERY && BuildConfig.DEBUG) LinkRow(title = tr(R.string.design_gallery), info = tr(R.string.every_component_of_the_redesign_in)) { nav.go(Routes.DESIGN_GALLERY) }
         }
         // Playback diagnostics: a log of what the audio did, kept on the phone, for chasing stutters. A group of its
         // own since 1.8.4 (the "More options" fold is gone); Share and Clear only show while the log is kept.
-        group(tr(R.string.diagnostics)) {
+        if (com.prism.music.data.anchorwave.Features.PLAYBACK_DIAGNOSTICS || crashAt != null) group(tr(R.string.diagnostics)) {
             // First in the group (1.8.7 release check): whoever comes here with a song that won't play meets the check before
             // the log's switch. 1.8.7: a few quick checks of what playing a song needs, in a sheet (plan §9).
+            if (com.prism.music.data.anchorwave.Features.PLAYBACK_DIAGNOSTICS) {
             LinkRow(tr(R.string.selftest_title), info = tr(R.string.selftest_info)) { selfTestOpen = true }
             SwitchRow(
                 tr(R.string.playback_diagnostics), s.audioDiagnostics, info = tr(R.string.keeps_a_log_on_this_phone), changed = diagnosticsChanged,
             ) { c.settings.setAudioDiagnostics(it) }
+            }
             crashAt?.let { at ->
                 LinkRow(
                     tr(R.string.last_crash),
@@ -245,7 +249,7 @@ internal fun BackupAboutContent(
                 )
                 LinkRow(tr(R.string.forget_crashes), action = true) { CrashLog.clear(context); crashAt = null }
             }
-            if (s.audioDiagnostics) {
+            if (com.prism.music.data.anchorwave.Features.PLAYBACK_DIAGNOSTICS && s.audioDiagnostics) {
                 LinkRow(tr(R.string.share_diagnostics), info = tr(R.string.the_log_and_audio_settings_as), action = true, onClick = shareDiagnostics)
                 LinkRow(tr(R.string.clear_diagnostics), info = tr(R.string.starts_the_log_again), action = true) {
                     scope.launch(Dispatchers.IO) { AudioDiagnostics.clear { AudioDiagnostics.about(c) } }

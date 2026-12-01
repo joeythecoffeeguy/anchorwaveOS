@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 object Routes {
     const val WELCOME = "welcome"
     const val HOME = "home"
+    /** Anchorwave's own first tab: the day count and the check-in. */
+    const val TODAY = "today"
     const val SEARCH = "search"
     const val LIBRARY = "library"
     const val REPLAY = "replay"

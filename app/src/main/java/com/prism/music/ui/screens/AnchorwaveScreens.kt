@@ -82,7 +82,7 @@ fun AnchorwaveLibraryScreen(bottomPadding: Dp) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         Text("Library", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 16.dp))
         LibraryCard("Favourites", "Talks you have hearted") { nav.go(Routes.liked()) }
-        LibraryCard("Downloads", "Talks saved on this phone, to hear without a connection") { nav.go(Routes.DOWNLOADS) }
+        LibraryCard("Downloads", "Talks saved on this phone, to hear without a connection") { nav.go("aw-downloads") }
     }
 }
 
@@ -128,3 +128,35 @@ fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
     }
 }
 
+
+/** Library → Downloads: the talks saved on this phone. */
+@Composable
+fun AnchorwaveDownloadsScreen(bottomPadding: Dp) {
+    val c = LocalContainer.current
+    val all by c.anchorwave.songs.collectAsState()
+    val saved by c.anchorwave.downloads.saved.collectAsState()
+    val busy by c.anchorwave.downloads.busy.collectAsState()
+    val current by c.player.currentSong.collectAsState()
+    val mine = remember(all, saved) { all.filter { it.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX) in saved } }
+    val source = QueueSource(QueueKind.LIBRARY, "Downloads")
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Text("Downloads", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp))
+        Text(
+            if (busy.isNotEmpty()) "Saving ${busy.size}…" else "${mine.size} saved on this phone",
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        )
+        if (mine.isEmpty()) {
+            Text(
+                "Tap the ⋯ on any talk, then Download, to keep it for listening without a connection.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(20.dp),
+            )
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+            itemsIndexed(mine, key = { _, s -> s.id }) { i, s ->
+                SongRow(s, playing = current?.id == s.id, showAlbum = false) { c.player.playTapped(mine, i, source) }
+            }
+        }
+    }
+}

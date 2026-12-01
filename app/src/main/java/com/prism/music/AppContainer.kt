@@ -538,6 +538,8 @@ class AppContainer(val app: Application) {
     val likedPlaylist = com.prism.music.data.LikedPlaylist(this)
     val localLossless = com.prism.music.data.local.LocalLossless(app)
     /** Library → Local music: the phone's own music files. */
+    /** Today: the sobriety date and check-ins, kept on this phone. */
+    val today by lazy { com.prism.music.data.anchorwave.TodayStore(app) }
     /** Anchorwave's talks, read from anchorwave.app. */
     val anchorwave by lazy { com.prism.music.data.anchorwave.AnchorwaveTalks(app, http, scope).also { it.start() } }
     val localMusic = com.prism.music.data.local.LocalMusic(app, scope) { settings.current.behavior.localSkipFolders }.also { music ->
