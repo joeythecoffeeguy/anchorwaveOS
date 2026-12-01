@@ -87,7 +87,7 @@ import androidx.compose.ui.semantics.semantics
 
 // The phone's own music files have their own page (Local files, from Playlists), with Songs, Artists and Albums.
 // Tags (1.8.3) last, and only once there's a tag: the other tabs keep their places.
-private enum class LibTab(val label: String) { PLAYLISTS(tr(R.string.playlists)), SONGS(tr(R.string.songs)), ALBUMS(tr(R.string.albums)), ARTISTS(tr(R.string.artists)), HISTORY(tr(R.string.history)), DOWNLOADS(tr(R.string.downloads)), TAGS(tr(R.string.tags)) }
+private enum class LibTab(val label: String) { PLAYLISTS(tr(R.string.playlists)), SONGS("Favourites"), ALBUMS(tr(R.string.albums)), ARTISTS(tr(R.string.artists)), HISTORY(tr(R.string.history)), DOWNLOADS(tr(R.string.downloads)), TAGS(tr(R.string.tags)) }
 
 /** One row of History (#118): a play, or a run of plays of the same song one after another. */
 private data class HistoryEntry(val song: com.prism.music.data.model.Song, val at: Long, val times: Int, val ids: List<Long> = emptyList())
@@ -520,6 +520,7 @@ fun LibraryScreen(bottomPadding: Dp) {
         HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1) { page ->
             val tab = tabAt(page)
             if (tab == null) { LibraryTopicsPage(bottomPadding); return@HorizontalPager }
+            if (tab == LibTab.ARTISTS) { LibrarySpeakersPage(bottomPadding); return@HorizontalPager }
             @Suppress("NAME_SHADOWING") val asList = listFor(tab)
             val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             // Swapping playlists and tiles: back to the top, or the list would stay on the tile it showed and hide what moved above.
@@ -628,7 +629,6 @@ fun LibraryScreen(bottomPadding: Dp) {
                                 LibTab.ALBUMS -> EmptyState(PrismIcons.Album, tr(R.string.no_albums_yet), tr(R.string.tap_the_bookmark_on_an_album))
                                 else -> EmptyState(PrismIcons.Person, tr(R.string.no_artists_yet), tr(R.string.star_an_artist_on_their_page))
                             }
-                            PrismTextButton(onClick = { nav.go(Routes.LOGIN) }) { Text(tr(R.string.or_sign_in_to_sync_your)) }
                         } else {
                             EmptyState(PrismIcons.LibraryFilled, tr(R.string.nothing_here_yet), tr(R.string.like_or_download_songs_or_star))
                         }
@@ -677,7 +677,7 @@ fun LibraryScreen(bottomPadding: Dp) {
                             }
                         }
                         // Anchorwave: Videos from the speakers' YouTube channels.
-                        item(key = "tile-videos") { ShortcutTile("Videos", "Sober Cast, Odomtology", PrismIcons.Video, asList) { nav.go("aw-videos") } }
+                        item(key = "tile-videos") { ShortcutTile("Videos", c.videos.channels.joinToString(", ") { it.name }, PrismIcons.Video, asList) { nav.go("aw-videos") } }
                       }
                       val folderTile: @Composable (com.prism.music.data.PlaylistFolder) -> Unit = { f ->
                             val first = f.playlists.firstNotNullOfOrNull { id -> myPlaylists.firstOrNull { com.prism.music.data.PrismLibrary.samePlaylist(it.id, id) } }
@@ -709,7 +709,6 @@ fun LibraryScreen(bottomPadding: Dp) {
                         if (!settings.isLoggedIn && myPlaylists.isEmpty() && spotifyFollowed.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 EmptyState(PrismIcons.QueueMusic, tr(R.string.your_playlists), tr(R.string.make_one_with_new_playlist_or))
-                                PrismTextButton(onClick = { nav.go(Routes.LOGIN) }) { Text(tr(R.string.or_sign_in_to_bring_your)) }
                             }
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {

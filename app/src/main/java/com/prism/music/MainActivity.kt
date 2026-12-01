@@ -528,7 +528,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         // Playback that should be watched (a music video picked from a list) brings the player up.
         LaunchedEffect(Unit) { c.player.showPlayer.collect { playerOpen = true } }
         // Reminders are set again each time the app opens, so they follow the latest meeting list.
-        LaunchedEffect(Unit) { com.prism.music.data.anchorwave.Reminders.schedule(c.app, c.meetings.reminderList()) }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.flow.combine(c.meetings.meetings, c.meetings.group) { _, _ -> Unit }.collect { com.prism.music.data.anchorwave.Reminders.schedule(c.app, c.meetings.reminderList()) }
+        }
         LaunchedEffect(Unit) { c.room.resume() }
         LaunchedEffect(Unit) { com.prism.music.data.anchorwave.PodcastSeed.run(c) }
         LaunchedEffect(Unit) { c.videos.start() }
@@ -546,7 +548,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         val onboardingPicker = (route?.startsWith(Routes.PICK_ARTISTS) == true || route?.startsWith(Routes.ACCOUNT) == true) &&
             backStack?.arguments?.getBoolean("onboarding") == true
         val showChrome = route != Routes.LOGIN && route != Routes.LOGIN_ADD && route != Routes.DISCORD_LOGIN &&
-            route != Routes.SPOTIFY_BEFORE && route != Routes.SPOTIFY_LOGIN && route != Routes.WELCOME && route != "aw-whatsnew" && !onboardingPicker
+            route != Routes.SPOTIFY_BEFORE && route != Routes.SPOTIFY_LOGIN && route != Routes.WELCOME && route != "aw-whatsnew" && route != "aw-breathe" && route != "aw-ride" && route != "aw-update" && route?.startsWith("aw-script") != true && !onboardingPicker
         val tabs = settings.navTabs.map { it.tab(settings.tabNames[it]) }
 
         val together by c.together.state.collectAsState()
@@ -817,7 +819,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("podcast/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
                             Beside { com.prism.music.ui.screens.PodcastScreen(it.arguments?.getString("id")!!, bottomPadding) }
                         }
-                        composable(Routes.DOWNLOADS) { Beside { CollectionScreen(CollectionType.DOWNLOADS, "downloads", null, bottomPadding) } }
+                        composable(Routes.DOWNLOADS) { Beside { com.prism.music.ui.screens.AnchorwaveDownloadsScreen(bottomPadding) } }
                         composable("folder/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
                             ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.FolderScreen(it.arguments?.getString("id")!!, bottomPadding) }
                         }
@@ -910,7 +912,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         AnimatedVisibility(inSession && !playerOpen && route != Routes.TOGETHER, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                             TogetherPill(together, Modifier.padding(bottom = 8.dp)) { navigator.go(Routes.TOGETHER) }
                         }
-                        AnimatedVisibility(song != null && !playerOpen && !selection.selecting && route != "aw-whatsnew", enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                        AnimatedVisibility(song != null && !playerOpen && !selection.selecting && route != "aw-whatsnew" && route != "aw-breathe" && route != "aw-ride" && route != "aw-update" && route?.startsWith("aw-script") != true, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                             MiniPlayer(Modifier.widthIn(max = 720.dp).customizable(com.prism.music.ui.components.CustomizeTarget.MINI_PLAYER)) { playerOpen = true }
                         }
                     }

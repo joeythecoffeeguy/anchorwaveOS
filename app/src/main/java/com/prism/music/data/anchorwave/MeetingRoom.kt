@@ -98,7 +98,8 @@ class MeetingRoomClient(private val app: Context, http: OkHttpClient, private va
     @Volatile private var wanted = false
     private var retry: Job? = null
     private var attempts = 0
-    private var lastPlace: Int? = null
+    private var lastKey: Pair<Int?, Boolean>? = null
+    private var earlyClosed: WebSocket? = null
 
     var savedName: String
         get() = prefs.getString("name", "") ?: ""
@@ -114,7 +115,7 @@ class MeetingRoomClient(private val app: Context, http: OkHttpClient, private va
         retry?.cancel(); retry = null
         val old = socket; socket = null
         runCatching { old?.close(1000, null) }
-        lastPlace = null
+        lastKey = null
         _store.update { RoomStore(status = status) }
         remember()
     }
@@ -154,13 +155,17 @@ class MeetingRoomClient(private val app: Context, http: OkHttpClient, private va
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closed(webSocket) }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { closed(webSocket) }
             })
-            socket = socketNow
+            // A connection that failed before this line ran was already dealt with: keeping it would block every retry.
+            synchronized(this@MeetingRoomClient) { if (earlyClosed === socketNow) earlyClosed = null else socket = socketNow }
         }
     }
 
     private fun closed(w: WebSocket) {
-        if (socket !== w) return
-        socket = null
+        synchronized(this) {
+            if (socket != null && socket !== w) return
+            if (socket == null) earlyClosed = w
+            socket = null
+        }
         if (!wanted) return
         _store.update { it.copy(status = if (it.state != null) RoomStatus.OFFLINE else RoomStatus.CONNECTING) }
         later()
@@ -186,9 +191,10 @@ class MeetingRoomClient(private val app: Context, http: OkHttpClient, private va
     private fun heardPlace(st: RoomState) {
         if (st.mod) return
         val place = st.placeInLine()
-        val before = lastPlace
-        lastPlace = place
-        if (place == before) return
+        val key = place to (st.current?.pid != null && st.current?.pid == st.you)
+        val before = lastKey
+        lastKey = key
+        if (key == before) return
         val message = when { place == 1 && st.current?.pid == st.you -> "You’re up"; place == 2 -> "You’re next"; else -> return }
         runCatching {
             val v = app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
@@ -199,14 +205,14 @@ class MeetingRoomClient(private val app: Context, http: OkHttpClient, private va
             val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("meetingroom", "Meeting Room", NotificationManager.IMPORTANCE_HIGH).apply { lockscreenVisibility = android.app.Notification.VISIBILITY_SECRET })
             val open = PendingIntent.getActivity(app, 2, app.packageManager.getLaunchIntentForPackage(app.packageName), PendingIntent.FLAG_IMMUTABLE)
-            val n = NotificationCompat.Builder(app, "meetingroom").setSmallIcon(app.applicationInfo.icon).setContentTitle(message).setContentText(st.title)
+            val n = NotificationCompat.Builder(app, "meetingroom").setSmallIcon(com.prism.music.R.drawable.ic_notification).setContentTitle(message).setContentText(st.title)
                 .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(120_000).setVisibility(NotificationCompat.VISIBILITY_SECRET).build()
             NotificationManagerCompat.from(app).notify(7001, n)
         }
     }
 
     private fun begin(session: RoomSession) {
-        wanted = true; attempts = 0; lastPlace = null
+        wanted = true; attempts = 0; lastKey = null
         _store.value = RoomStore(status = RoomStatus.CONNECTING, session = session)
         remember()
         connect()

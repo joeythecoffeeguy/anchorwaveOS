@@ -133,7 +133,7 @@ internal fun WidePlayerContent(
                 Spacer(Modifier.height(if (short) 2.dp else 8.dp))
             }
             TransportRow(
-                isPlaying, buffering, previousEnabled = hasPrevious || pastStart, nextEnabled = hasNext, compact = short, episode = song.isEpisode,
+                isPlaying, buffering, previousEnabled = hasPrevious || pastStart, nextEnabled = hasNext, compact = short, episode = song.isEpisode || com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(song.id),
                 skips = settings.shows(PlayerPart.PREV_NEXT),
             )
             if (!short) {

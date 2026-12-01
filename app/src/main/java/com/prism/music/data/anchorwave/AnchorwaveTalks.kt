@@ -120,7 +120,9 @@ class AnchorwaveTalks(
 
     private fun get(url: String): String? = http.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.string() else null }
 
-    private fun publish(entries: List<Entry>) {
+    private fun publish(listed: List<Entry>) {
+        // One Drive file twice in the list would crash the lists that key each row by its id.
+        val entries = listed.distinctBy { it.id }
         _entries.value = entries
         _songs.value = entries.map { e ->
             Song(

@@ -3,11 +3,15 @@ package com.prism.music.ui.screens
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +60,8 @@ import com.prism.music.ui.components.Artwork
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
 
+private val BLOCKED_HOSTS = listOf("doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com", "googletagmanager.com", "googletagservices.com", "adservice.google")
+
 private fun clock(sec: Int): String = if (sec <= 0) "" else if (sec >= 3600) "${sec / 3600}:${(sec % 3600 / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}" else "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 
 /** One video: a picture with its length, the title, and the channel with how long ago. */
@@ -91,7 +97,7 @@ fun AnchorwaveVideosScreen(bottomPadding: Dp) {
             IconButton(onClick = { nav.back() }) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back") }
             Text("Videos", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light)
         }
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf("All") + c.videos.channels.map { it.name }).forEach { n -> FilterChip(selected = channel == n, onClick = { channel = n }, label = { Text(n, maxLines = 1) }) }
         }
         OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Search videos") }, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
@@ -115,12 +121,33 @@ private fun YouTubeEmbed(id: String, modifier: Modifier) {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
+            settings.setSupportMultipleWindows(false)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webChromeClient = WebChromeClient()
-            webViewClient = WebViewClient()
+            // The player may load only what it needs: advertising and tracking addresses get an empty answer.
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    val host = request.url.host.orEmpty()
+                    return if (BLOCKED_HOSTS.any { host.contains(it) }) WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0))) else null
+                }
+            }
             setBackgroundColor(android.graphics.Color.BLACK)
         }
     }
-    DisposableEffect(Unit) { onDispose { web.stopLoading(); web.loadUrl("about:blank"); web.destroy() } }
+    // Paused with the screen, and taken off its parent before it is destroyed.
+    DisposableEffect(web) {
+        val lifecycle = (ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) web.onPause() else if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) web.onResume()
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+            web.stopLoading(); web.loadUrl("about:blank")
+            (web.parent as? android.view.ViewGroup)?.removeView(web)
+            web.destroy()
+        }
+    }
     AndroidView(factory = { web }, modifier = modifier, update = {
         if (it.tag != id) {
             it.tag = id
@@ -139,19 +166,24 @@ fun AnchorwaveWatchScreen(id: String, bottomPadding: Dp) {
     val all by c.videos.items.collectAsState()
     val video = remember(all, id) { all.firstOrNull { it.id == id } ?: VideoItem(id, "Video", "") }
     var listening by remember { mutableStateOf(false) }
+    // Opening a video pauses whatever was playing, so two voices never talk at once.
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (c.player.isPlaying.value) c.player.togglePlay() }
     val upNext = remember(all, id) { all.filter { it.channel == video.channel && it.id != id }.take(15) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             IconButton(onClick = { nav.back() }) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back") }
         }
-        if (listening) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
-                Text("Listening (audio only)", color = Color.White)
-            }
-        } else {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) { YouTubeEmbed(id, Modifier.fillMaxSize()) }
-        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+            // The picture scrolls with the rest, so in landscape the title and buttons are still reachable.
+            item {
+                if (listening) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
+                        Text("Listening (audio only)", color = Color.White)
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) { YouTubeEmbed(id, Modifier.fillMaxSize()) }
+                }
+            }
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(video.title, style = MaterialTheme.typography.titleMedium, lineHeight = 22.sp)
@@ -162,7 +194,7 @@ fun AnchorwaveWatchScreen(id: String, bottomPadding: Dp) {
                         OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, modifier = Modifier.weight(1f)) { Text("Open in YouTube", maxLines = 1) }
                     }
                     Text(if (listening) "Playing as sound only, so it keeps going with the screen off." else "Listen plays just the sound, so it keeps going with the screen off.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Other people’s uploads, linked as they are. Not part of AA, NA or SA.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Watching contacts YouTube (its own player, with advertising and tracking blocked). Other people’s uploads, linked as they are. Not part of AA, NA or SA.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (upNext.isNotEmpty()) Text("Up next", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             }

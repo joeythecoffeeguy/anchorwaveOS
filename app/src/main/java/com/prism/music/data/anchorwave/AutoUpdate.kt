@@ -46,7 +46,7 @@ object AutoUpdate {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("updates", "Updates", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(c, 2, c.packageManager.getLaunchIntentForPackage(c.packageName), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(c, "updates").setSmallIcon(c.applicationInfo.icon).setContentIntent(open).setAutoCancel(true)
+        val n = NotificationCompat.Builder(c, "updates").setSmallIcon(com.prism.music.R.drawable.ic_notification).setVisibility(NotificationCompat.VISIBILITY_SECRET).setContentIntent(open).setAutoCancel(true)
             .setContentTitle("Update ready").setContentText("Version $version is downloaded. Open the app to see what’s new.").build()
         NotificationManagerCompat.from(c).notify(7, n)
     }
@@ -72,7 +72,13 @@ object WhatsNew {
         .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.removePrefix("- ").removePrefix("* ") }
 
     /** True the first time this version is opened. */
-    fun due(c: Context, versionCode: Int): Boolean = prefs(c).getInt("seen_version", 0) != versionCode && lines(c).isNotEmpty()
+    fun due(c: Context, versionCode: Int): Boolean {
+        val p = prefs(c)
+        val seen = p.getInt("seen_version", -1)
+        // A brand-new install has no earlier version to hear about: remember this one and show nothing.
+        if (seen == -1) { p.edit().putInt("seen_version", versionCode).apply(); return false }
+        return seen != versionCode && lines(c).isNotEmpty()
+    }
 
     fun markSeen(c: Context, versionCode: Int) = prefs(c).edit().putInt("seen_version", versionCode).apply()
 }

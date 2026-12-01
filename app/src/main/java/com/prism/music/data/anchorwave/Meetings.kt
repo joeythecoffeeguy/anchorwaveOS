@@ -90,7 +90,7 @@ class MeetingsRepo(private val context: Context, private val http: OkHttpClient,
 
     private val groupFile = File(context.filesDir, "group-schedule.json")
     private val groupPrefs = context.getSharedPreferences("anchorwave_group", Context.MODE_PRIVATE)
-    private val _group = MutableStateFlow<GroupSchedule?>(null)
+    private val _group = MutableStateFlow<GroupSchedule?>(runCatching { if (groupFile.exists()) json.decodeFromString<GroupSchedule>(groupFile.readText()) else null }.getOrNull())
     /** The schedule behind the group code, when one has been entered. */
     val group: StateFlow<GroupSchedule?> = _group
 

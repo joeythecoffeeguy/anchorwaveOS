@@ -1079,7 +1079,19 @@ private fun PlayerButtonGlyph(
                 if (!on && pc.hasNext.value) pc.next()
             }, width)
         }
-        PlayerButton.DOWNLOAD -> {
+        PlayerButton.DOWNLOAD -> if (com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(s.id)) {
+            // A talk is saved by Anchorwave's own downloads (a file on the phone), not by Prism's download manager.
+            val driveId = s.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX)
+            val savedTalks by c.anchorwave.downloads.saved.collectAsState()
+            val savingTalks by c.anchorwave.downloads.busy.collectAsState()
+            val done = driveId in savedTalks
+            val working = driveId in savingTalks
+            BottomGlyph(
+                if (done) PrismIcons.DownloadDone else PrismIcons.Download,
+                when { done -> "Saved on this phone"; working -> "Saving…"; else -> "Download" }, done || working,
+                { if (done) c.anchorwave.downloads.remove(driveId) else if (!working) c.anchorwave.downloads.save(driveId) }, width,
+            )
+        } else {
             val downloads by c.downloadState.collectAsState()
             val d = downloads[s.id]
             val done = d?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED

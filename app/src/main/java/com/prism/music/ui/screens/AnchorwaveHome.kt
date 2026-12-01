@@ -109,7 +109,10 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
     }
     var recentIds by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(Unit) { c.db.plays().historyFlow(60, 0).collect { rows -> recentIds = rows.map { it.song.id }.distinct() } }
-    val recent = remember(recentIds, songs) { val by = songs.associateBy { it.id }; recentIds.mapNotNull { by[it] }.take(10) }
+    // Talks left part-way come first, with how long is left.
+    val inProgress by c.episodes.inProgress.collectAsState()
+    val resumeLeft = remember(inProgress) { inProgress.filter { it.song.id.startsWith(AnchorwaveTalks.PREFIX) }.associate { it.song.id to it.leftMs } }
+    val recent = remember(recentIds, songs, resumeLeft) { val by = songs.associateBy { it.id }; (resumeLeft.keys.toList() + recentIds).distinct().mapNotNull { by[it] }.take(10) }
     val topics = remember(entries) { Topics.withTalks(entries) }
     val start = remember(entries, songs) { Topics.find("start")?.let { Topics.talksIn(it, entries, songs) }.orEmpty().take(12) }
     val speakers = remember(songs) { songs.mapNotNull { s -> s.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() } }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key to it.value } }
@@ -152,7 +155,7 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
                 if (recent.isNotEmpty()) item {
                     SectionTitle("Continue listening") { nav.go(Routes.LIBRARY) }
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        itemsIndexed(recent) { i, s -> TalkCard(s) { c.player.playTapped(recent, i, source) } }
+                        itemsIndexed(recent) { i, s -> TalkCard(s, resumeLeft[s.id]?.let { "${it / 60000 + 1} min left" }) { c.player.playTapped(recent, i, source) } }
                     }
                 }
                 if (topics.isNotEmpty()) item {
@@ -242,26 +245,32 @@ fun AnchorwaveTalkListScreen(kind: String, arg: String, bottomPadding: Dp) {
     }
 }
 
-/** Every speaker, most talks first. */
+/** Every speaker, most talks first (the Speakers tab in Library shows the same list). */
 @Composable
-fun AnchorwaveSpeakersScreen(bottomPadding: Dp) {
+fun LibrarySpeakersPage(bottomPadding: Dp) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val songs by c.anchorwave.songs.collectAsState()
     val speakers = remember(songs) { songs.mapNotNull { s -> s.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() } }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key to it.value } }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+        items(speakers.size) { i ->
+            val (name, n) = speakers[i]
+            Row(Modifier.fillMaxWidth().clickable { nav.go("aw-speaker/" + android.net.Uri.encode(name)) }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(speakerTint(name)), contentAlignment = Alignment.Center) { Text(AnchorwaveTalks.initialsOf(name), color = Color.White, fontWeight = FontWeight.SemiBold) }
+                Column { Text(name, style = MaterialTheme.typography.titleMedium); Text("$n talks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+}
+
+@Composable
+fun AnchorwaveSpeakersScreen(bottomPadding: Dp) {
+    val nav = LocalNavigator.current
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             IconButton(onClick = { nav.back() }) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back") }
             Text("Speakers", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light)
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
-            items(speakers.size) { i ->
-                val (name, n) = speakers[i]
-                Row(Modifier.fillMaxWidth().clickable { nav.go("aw-speaker/" + android.net.Uri.encode(name)) }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(speakerTint(name)), contentAlignment = Alignment.Center) { Text(AnchorwaveTalks.initialsOf(name), color = Color.White, fontWeight = FontWeight.SemiBold) }
-                    Column { Text(name, style = MaterialTheme.typography.titleMedium); Text("$n talks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-            }
-        }
+        LibrarySpeakersPage(bottomPadding)
     }
 }

@@ -174,6 +174,8 @@ fun AnchorwaveUpdatesSettingsScreen() {
 @Composable
 fun AnchorwaveWhatsNewScreen(onDone: () -> Unit) {
     val context = LocalContext.current
+    // Back counts as Continue, so the page does not come back on every launch.
+    androidx.activity.compose.BackHandler(onBack = onDone)
     val lines = remember { WhatsNew.lines(context) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0C8F86), Color(0xFF0B3A52))))) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp)) {

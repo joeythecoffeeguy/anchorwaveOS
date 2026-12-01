@@ -1600,7 +1600,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                     }
                                     com.prism.music.data.prefs.DeckPart.TRANSPORT ->
                                         TransportRow(
-                                            isPlaying, buffering, previousEnabled = hasPrevious || pastStart, nextEnabled = hasNext, compact = small || tightDeck, episode = song.isEpisode,
+                                            isPlaying, buffering, previousEnabled = hasPrevious || pastStart, nextEnabled = hasNext, compact = small || tightDeck, episode = song.isEpisode || com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(song.id),
                                             skips = settings.shows(PlayerPart.PREV_NEXT),
                                         )
                                     com.prism.music.data.prefs.DeckPart.VOLUME -> VolumeRow(volume)

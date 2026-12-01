@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +15,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -148,7 +155,7 @@ private fun TopBar(title: String, sub: String? = null, onBack: () -> Unit, menu:
         }
         if (menu != null) {
             Box {
-                IconButton(onClick = { open = true }) { Text("⋮", fontSize = 22.sp) }
+                IconButton(onClick = { open = true }) { Text("⋮", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "More" }) }
                 DropdownMenu(open, { open = false }) { menu { open = false } }
             }
         }
@@ -193,14 +200,15 @@ fun AnchorwaveRoomScreen(bottomPadding: Dp) {
 
 @Composable
 private fun JoinForm(room: MeetingRoomClient, status: RoomStatus, onSwitch: () -> Unit) {
-    var code by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf(room.savedName) }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var code by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(room.savedName) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(24.dp), color = BlueSoft) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Join a meeting", color = OnBlueSoft, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text("Enter the four-digit code, or tap your group’s link", color = OnBlueSoft.copy(alpha = .75f), fontSize = 13.sp)
                 BasicTextField(
+                    modifier = Modifier.semantics { contentDescription = "Four-digit room code" },
                     value = code, onValueChange = { code = it.filter(Char::isDigit).take(4) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent),
@@ -227,7 +235,8 @@ private fun JoinForm(room: MeetingRoomClient, status: RoomStatus, onSwitch: () -
                     else -> null
                 }
                 if (problem != null) Text(problem, color = Danger, fontSize = 13.sp)
-                BigButton("Join", Modifier.fillMaxWidth(), enabled = code.length == 4) { room.join(code, name) }
+                BigButton("Join", Modifier.fillMaxWidth(), enabled = code.length == 4 && name.isNotBlank()) { room.join(code, name) }
+                if (name.isBlank()) Text("Type your first name so the moderator knows who you are.", color = OnBlueSoft.copy(alpha = .75f), fontSize = 12.sp)
             }
         }
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)) {
@@ -243,12 +252,12 @@ private fun JoinForm(room: MeetingRoomClient, status: RoomStatus, onSwitch: () -
 
 @Composable
 private fun StartForm(room: MeetingRoomClient, onSwitch: () -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var limit by remember { mutableStateOf(120) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var limit by rememberSaveable { mutableStateOf(120) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Start a room", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(title, { title = it.take(40) }, label = { Text("Meeting name") }, placeholder = { Text("For example, Men’s DSR") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Text("TIME FOR EACH PERSON", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -282,6 +291,7 @@ private fun RoomView(room: MeetingRoomClient, state: RoomState, skew: Long, offl
         DropdownMenuItem(text = { Text(if (mod) "End meeting" else "Leave", color = Danger) }, onClick = { close(); confirm = if (mod) "end" else "leave" })
     })
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomPadding + 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (offline) item { Text("Reconnecting… the buttons will work again when you are back online.", color = Danger, fontSize = 13.sp) }
         item { SpeakerCard(state, server, myTurn) }
         state.question?.let { q ->
             item {
@@ -367,7 +377,7 @@ private fun PersonRow(room: MeetingRoomClient, p: RoomPerson, index: Int, count:
             if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = if (mine) OnBlueSoft.copy(alpha = .7f) else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (mod) Box {
-            Text("⋮", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("⋮", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = "Options for ${p.name}" })
             DropdownMenu(open, { open = false }) {
                 if (index > 0) DropdownMenuItem(text = { Text("Move to top") }, onClick = { open = false; room.move(p.pid, 0) })
                 if (index < count - 1) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; room.move(p.pid, index + 1) })
@@ -395,8 +405,8 @@ private fun ModControls(room: MeetingRoomClient, state: RoomState) {
         if (scripts.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("QUESTION SHOWN TO EVERYONE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (scripts.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { scripts.forEach { s -> FilterChip(selected = scriptId == s.id, onClick = { scriptId = s.id; room.question(null) }, label = { Text(s.title, maxLines = 1) }) } }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (scripts.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { scripts.forEach { s -> FilterChip(selected = scriptId == s.id, onClick = { scriptId = s.id; room.question(null) }, label = { Text(s.title, maxLines = 1) }) } }
+                Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = state.question == null, onClick = { room.question(null) }, label = { Text("None") })
                     questions.forEachIndexed { i, q -> FilterChip(selected = state.question?.n == i + 1, onClick = { room.question(RoomQuestion(i + 1, questions.size, q)) }, label = { Text("${i + 1}") }) }
                 }

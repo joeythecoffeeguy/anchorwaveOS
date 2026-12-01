@@ -171,16 +171,13 @@ class PrismApp : Application(), coil3.SingletonImageLoader.Factory {
         // The scheduled jobs are set up off the main thread: WorkManager opens its own database the first time, and on a
         // slow phone start-up shouldn't wait for it (GitHub #103: a budget phone's Prism kept restarting).
         container.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { com.prism.music.data.foryou.ReleaseRadar.schedule(this@PrismApp) }
+            // Anchorwave: no Release Radar, Rewind, monthly recap, DJ scan or history-import reminders (they are music-app
+            // features, and Rewind's "your year in music" notice should never reach a recovery listener's lock screen).
             // Rewind: the 1 December notification, and last year kept once it's over (after start-up has settled).
-            runCatching { com.prism.music.data.Rewinds.schedule(this@PrismApp) }
             // The monthly recap's notice (1.8.5), posted only if its switch is on when the 1st comes.
-            runCatching { com.prism.music.data.Recaps.schedule(this@PrismApp) }
             // DJ mode: the songs played most and liked get their key read once a day, on Wi-Fi while charging.
-            runCatching { com.prism.music.playback.DjPrescanWorker.schedule(this@PrismApp) }
             // Bring your history: the daily look at whether a fresh Spotify or Takeout download is due (only once one
             // was imported; a restored backup brings the dates with it).
-            runCatching { com.prism.music.data.imports.ImportReminders.schedule(this@PrismApp) }
         }
         // YouTube Music (live), 1.8.1: its job only while signed in and turned on; signing out stops it (read from its
         // preferences, so nothing is built for the many who never turn it on).
@@ -842,7 +839,7 @@ class AppContainer(val app: Application) {
 
     /** Whether a song plays without the network: a file on the phone, a finished download, or a song cached whole. */
     fun availableOffline(id: String): Boolean =
-        id.startsWith(com.prism.music.data.model.Song.LOCAL_PREFIX) || downloads.isDownloaded(id) ||
+        (id.startsWith(com.prism.music.data.model.Song.LOCAL_PREFIX) && (!com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(id) || anchorwave.downloads.has(id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX)))) || downloads.isDownloaded(id) ||
             runCatching { playerCache.fullyCached(songCacheKey(id), 0, C.LENGTH_UNSET.toLong()) }.getOrDefault(false)
 
     private fun Cache.fullyCached(key: String, position: Long, length: Long): Boolean {

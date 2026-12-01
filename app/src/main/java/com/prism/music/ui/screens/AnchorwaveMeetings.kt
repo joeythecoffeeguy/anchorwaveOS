@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -164,7 +165,7 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
             }
         }
         if (tab == "My group") { GroupTab(bottomPadding); return@Column }
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Today", "Men’s", "Study").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding + 16.dp)) {
@@ -296,7 +297,8 @@ fun AnchorwaveRemindersScreen(bottomPadding: Dp) {
                 }
             }
         }
-        val mine = meetings.filter { it.id in s.picked }
+        // Phone meetings and the group's own, so a reminder on either can be seen and removed.
+        val mine = com.prism.music.ui.theme.LocalContainer.current.meetings.reminderList().filter { it.id in s.picked }
         Text("MEETINGS YOU ASKED FOR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
         if (mine.isEmpty()) Text("Tap the bell on a meeting to add it here.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp))
         mine.forEach { m ->

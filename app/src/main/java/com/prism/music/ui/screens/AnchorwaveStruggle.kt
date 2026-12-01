@@ -11,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -82,7 +86,7 @@ fun AnchorwaveStruggleScreen() {
     val nav = LocalNavigator.current
     val scheme = MaterialTheme.colorScheme
     var calling by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         IconButton(onClick = { nav.back() }, modifier = Modifier.padding(top = 8.dp)) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back") }
         Text("I’m struggling", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 4.dp))
         Text("This will pass. Pick one thing to do right now.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 16.dp, top = 2.dp))
@@ -96,13 +100,13 @@ fun AnchorwaveStruggleScreen() {
 @Composable
 private fun StruggleTile(title: String, detail: String, colours: List<Color>, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).height(68.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick),
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(68.dp).background(Brush.linearGradient(colours)), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(68.dp).fillMaxHeight().defaultMinSize(minHeight = 68.dp).background(Brush.linearGradient(colours)), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
-        Column(Modifier.padding(start = 16.dp)) {
+        Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -147,7 +151,7 @@ fun AnchorwaveBreatheScreen() {
     KeepScreenOn()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(TEAL))) {
         IconButton(onClick = { nav.back() }, modifier = Modifier.statusBarsPadding().padding(8.dp)) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back", tint = Color.White) }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(64.dp))
             Text("BREATHE", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.6.sp)
             Spacer(Modifier.height(48.dp))
@@ -158,7 +162,7 @@ fun AnchorwaveBreatheScreen() {
             }
             Spacer(Modifier.height(36.dp))
             Text("0:%02d".format(left), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Light)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(32.dp))
             Button(
                 onClick = { nav.back() },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF006A62)),
@@ -191,7 +195,7 @@ fun AnchorwaveRideScreen() {
     KeepScreenOn()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(PURPLE))) {
         IconButton(onClick = { nav.back() }, modifier = Modifier.statusBarsPadding().padding(8.dp)) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back", tint = Color.White) }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(64.dp))
             Text("RIDE IT OUT", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.6.sp)
             Spacer(Modifier.height(40.dp))
@@ -209,7 +213,7 @@ fun AnchorwaveRideScreen() {
             }
             Spacer(Modifier.height(28.dp))
             Text("Urges rise and fall. You only have to get through this one.", color = Color.White.copy(alpha = 0.9f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 36.dp))
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(32.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { calling = true }, modifier = Modifier.weight(1f).height(56.dp),
@@ -250,7 +254,7 @@ fun CallSheet(onDismiss: () -> Unit) {
             if (people.isEmpty()) Text("Add the people you trust. They stay on this phone.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             people.forEach { p ->
                 Row(
-                    Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { removing = p }).padding(horizontal = 24.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Call ${p.name}", onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", p.number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, onLongClickLabel = "Remove ${p.name}", onLongClick = { removing = p }).padding(horizontal = 24.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
@@ -261,13 +265,13 @@ fun CallSheet(onDismiss: () -> Unit) {
                         if (p.note.isNotBlank()) Text(p.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     // The phone's own dialer opens with the number ready, so nothing here needs a phone permission.
-                    FilledIconButton(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(p.number))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
+                    FilledIconButton(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", p.number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
                         androidx.compose.material3.Icon(PrismIcons.Phone, "Call ${p.name}")
                     }
                 }
             }
             if (people.size < TrustedContacts.MAX) TextButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("+  Add someone") }
-            Text("Names and numbers stay on this phone. Hold a name to remove it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Text("Names and numbers stay on this phone. Tap a name to call, hold it to remove it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
     }
     if (adding) AddPersonDialog(onDismiss = { adding = false }) { n, note, num -> store.add(n, note, num); adding = false }

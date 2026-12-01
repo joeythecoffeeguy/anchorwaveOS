@@ -70,7 +70,7 @@ object Reminders {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply { lockscreenVisibility = android.app.Notification.VISIBILITY_SECRET })
         val open = PendingIntent.getActivity(c, 1, c.packageManager.getLaunchIntentForPackage(c.packageName), PendingIntent.FLAG_IMMUTABLE)
-        val b = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(c.applicationInfo.icon).setContentIntent(open).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_SECRET)
+        val b = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(com.prism.music.R.drawable.ic_notification).setContentIntent(open).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_SECRET)
         if (kind == "checkin") {
             b.setContentTitle("A quiet moment").setContentText("Time for today’s check-in.")
         } else if (meeting != null) {
@@ -99,6 +99,6 @@ class ReminderReceiver : BroadcastReceiver() {
 /** After a restart, the alarms are gone: set them again. */
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Reminders.schedule(context)
+        if (intent.action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) Reminders.schedule(context)
     }
 }

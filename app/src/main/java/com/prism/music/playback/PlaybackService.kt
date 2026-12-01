@@ -931,6 +931,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         if (!com.prism.music.data.HistoryPause.paused(c.settings.current.behavior)) c.lastFm.started(song)
         trackedExcluded = c.exclusions.outOfTaste(song, c.queue.source.value.originId)
         // Podcast episodes pick up where they were left, and play at the speed picked for episodes.
+        // A talk picks up where it was left too.
+        if (!song.isEpisode && com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(song.id)) {
+            val talkResume = c.episodes.positionOf(song.id)
+            if (talkResume > 0 && player.currentPosition < 5_000) player.seekTo(talkResume)
+        }
         if (song.isEpisode) {
             val resume = c.episodes.positionOf(song.id)
             if (resume > 0 && player.currentPosition < 5_000) player.seekTo(resume)
@@ -1101,7 +1106,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
 
     /** Remembers how far into the playing episode the listener is (see [com.prism.music.data.EpisodeProgress]). */
     private fun saveEpisodePosition() {
-        val song = player.currentMediaItem?.toSong()?.takeIf { it.isEpisode } ?: return
+        val song = player.currentMediaItem?.toSong()?.takeIf { it.isEpisode || com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(it.id) } ?: return
         c.episodes.save(song, player.currentPosition, player.duration.takeIf { it > 0 } ?: song.durationSec * 1000L)
     }
 
@@ -1417,7 +1422,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // A streamed song whose bytes can't be read (Reddit, 1.7.7: "Element 134 must be in a TrackEntry", one song every
         // time): its cached part came from another format than today's stream, and the two were joined. Its cached bytes
         // go and it's asked for afresh, once.
-        if (unreadable && retries["cache:$id"] == null && !id.startsWith(Song.LOCAL_PREFIX)) {
+        if (unreadable && retries["cache:$id"] == null && (!id.startsWith(Song.LOCAL_PREFIX) || com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(id))) {
             retries["cache:$id"] = 1
             AudioDiagnostics.log("song", "$id: its cached part can't be read (${(error.cause ?: error).message?.take(80)}); playing it afresh")
             val pos = player.currentPosition
@@ -1450,7 +1455,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // plays on from where it stopped after a short wait, three times at most ([NetworkRetry]); offline, it waits for
         // the network to come back without using up a try. Only then is it skipped, with the reason. Before, a timeout
         // skipped the song at once, and a failed connection had two immediate tries.
-        if (httpCode == null && !id.startsWith(Song.LOCAL_PREFIX) && networkFailure(error.errorCode, error)) {
+        // A talk has the "local:" prefix but streams from anchorwave.app: a dropped connection waits, it does not skip the talk.
+        if (httpCode == null && (!id.startsWith(Song.LOCAL_PREFIX) || com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(id)) && networkFailure(error.errorCode, error)) {
             val pos = player.currentPosition
             val index = player.currentMediaItemIndex
             val what = error.errorCodeName
@@ -1760,8 +1766,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // A song's radio (Quick picks, "Radio" in a song's menu) keeps going whether or not Autoplay is on: that's what it is.
         val radio = src.isSongRadio
         if ((!c.settings.current.autoplay && !radio) || player.mediaItemCount == 0 || c.queue.followingHost || c.queue.filling) return
-        // No music radio after a podcast episode.
+        // No music radio after a podcast episode, a talk, or a video of a speaker.
         if (player.currentMediaItem?.toSong()?.isEpisode == true) return
+        player.currentMediaItem?.toSong()?.let { now -> if (com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(now.id) || c.videos.items.value.any { it.id == now.id }) return }
         if (src.kind != QueueKind.SINGLE && !radio && player.repeatMode != Player.REPEAT_MODE_OFF) return
         if (player.mediaItemCount - player.currentMediaItemIndex > 3 || c.queue.autoplayLoading) return
         // A radio that ran dry may have moved on to another song's radio (No repeats this session).

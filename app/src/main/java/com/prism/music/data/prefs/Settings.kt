@@ -1478,7 +1478,7 @@ enum class LibraryTile(val label: String) {
         val initial = listOf(LIKED, DOWNLOADS, REPLAY, HISTORY, PODCASTS)
 
         /** What the tile editor offers: Uploads only to an account that has some. */
-        fun offered(hasUploads: Boolean) = if (hasUploads) entries else entries - UPLOADS
+        fun offered(hasUploads: Boolean) = listOf(LIKED, DOWNLOADS, REPLAY, HISTORY, PODCASTS)
 
         /** [tiles] with Uploads, after Local files (or Downloads, or Liked songs) when those are shown; last otherwise. */
         fun withUploads(tiles: List<LibraryTile>): List<LibraryTile> {
@@ -1785,9 +1785,9 @@ data class AppSettings(
     /** DJ mode's energy curve (picked in the queue, where DJ mode is switched on for the queue playing). */
     val djFlow: com.prism.music.playback.DjFlow = com.prism.music.playback.DjFlow.STEADY,
     /** A notification when an artist the listener starred puts something out (Release Radar). */
-    val releaseNotifications: Boolean = true,
+    val releaseNotifications: Boolean = false,
     /** A notification on 1 December when the year's Rewind is ready. */
-    val rewindNotification: Boolean = true,
+    val rewindNotification: Boolean = false,
     /** Prism Connect: control Prism from a browser on the same Wi-Fi (off until switched on; paired browsers only). */
     val webRemote: Boolean = false,
     /** Prism Connect: other Prism devices on the Wi-Fi can find this one and move what they're playing here. */
@@ -1822,7 +1822,7 @@ data class AppSettings(
     val cellularQuality: AudioQuality = AudioQuality.HIGH,
     /** Ask for songs as the signed-in account so Music Premium's 256 kbps streams come (StreamResolver.premiumFormats). */
     val premiumStream: Boolean = false,
-    val autoplay: Boolean = true,
+    val autoplay: Boolean = false,
     /** Where Autoplay's songs come from: your own music, YouTube Music's radio, or both (offline it's always yours). */
     val autoplaySource: AutoplaySource = AutoplaySource.MIXED,
     /** Home's Replay card look ([com.prism.music.ui.screens.ReplayCardStyle] name). */

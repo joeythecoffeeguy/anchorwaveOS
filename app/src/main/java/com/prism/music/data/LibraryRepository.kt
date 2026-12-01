@@ -357,6 +357,8 @@ class LibraryRepository(private val c: AppContainer) {
      * else's, 1.8.8), otherwise by searching for the name. Waits until they're in.
      */
     suspend fun fetchArtistPhotos(artists: List<Pair<String?, String>>) = withContext(Dispatchers.IO) {
+        // Anchorwave: a speaker's name is never sent to YouTube to look for a picture (the tile shows initials).
+        if (true) return@withContext
         if (c.dataSaving()) return@withContext
         val todo = artists.distinct().filter { (id, name) ->
             val thumbs = artistThumbs.value

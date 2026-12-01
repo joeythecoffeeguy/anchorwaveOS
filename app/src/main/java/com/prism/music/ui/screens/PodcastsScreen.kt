@@ -2,6 +2,7 @@ package com.prism.music.ui.screens
 
 import com.prism.music.R
 import com.prism.music.tr
+import com.prism.music.data.podcast.song as episodeSong
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import com.prism.music.ui.components.PrismTextButton
@@ -96,63 +97,32 @@ fun PodcastsScreen(bottomPadding: Dp) {
     val s = LocalAppSettings.current
     val nav = LocalNavigator.current
     val signedIn = s.isLoggedIn
-    val load = rememberLoad("podcasts:$signedIn") {
-        coroutineScope {
-            val shows = async { if (signedIn) runCatching { c.ytm.libraryPodcasts() }.getOrDefault(emptyList()) else emptyList() }
-            val saved = async { if (signedIn) c.ytm.savedEpisodes() else emptyList() }
-            // YouTube decides by the network's country whether there's a Podcasts page at all: where there isn't
-            // (Egypt, #18) it answers "Requested entity was not found", signed in or not. The rest of the page still shows.
-            val home = async { runCatching { c.ytm.podcastsHome() } }
-            val h = home.await()
-            val yours = shows.await()
-            val later = saved.await()
-            if (h.isFailure && yours.isEmpty() && later.isEmpty() && h.exceptionOrNull() !is com.prism.music.data.innertube.InnerTubeException) throw h.exceptionOrNull()!!
-            PodcastsHome(yours, later, h.getOrDefault(emptyList()))
-        }
-    }
+    // Anchorwave: the shows are the ones added by RSS (below). YouTube's own Podcasts page is not asked for.
+    val load = rememberLoad("podcasts:$signedIn") { PodcastsHome(emptyList(), emptyList(), emptyList()) }
     val resume by c.episodes.inProgress.collectAsState()
     val rssShows by remember { rssShowsFlow(c) }.collectAsState(null)
     var addingRss by remember { mutableStateOf(false) }
     val onSong: (SongItem) -> Unit = { playEpisode(c, it.song, tr(R.string.podcasts)) }
     // Search right here: shows and episodes only, as you type (a moment after the last key).
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
-    val found by androidx.compose.runtime.produceState<PodcastSearch?>(null, query) {
-        val q = query.trim()
-        if (q.length < 2) { value = null; return@produceState }
-        value = PodcastSearch(q, null, null)
-        kotlinx.coroutines.delay(350)
-        coroutineScope {
-            val shows = async { runCatching { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.PODCASTS).items.filterIsInstance<PodcastItem>() }.getOrNull() }
-            val eps = async { runCatching { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.EPISODES).items.filterIsInstance<SongItem>().map { it.song } }.getOrNull() }
-            value = PodcastSearch(q, shows.await() ?: emptyList(), eps.await() ?: emptyList())
-        }
-    }
-
     SubPage(tr(R.string.podcasts), bottomPadding) {
         item(key = "search") {
             com.prism.music.ui.components.SearchField(query, tr(R.string.search_shows_and_episodes), { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
-        found?.let { f ->
-            when {
-                f.shows == null || f.episodes == null -> item(key = "searching") { LoadingState() }
-                f.shows.isEmpty() && f.episodes.isEmpty() -> item(key = "none") {
-                    EmptyState(PrismIcons.Podcasts, tr(R.string.nothing_found), tr(R.string.no_shows_or_episodes_for_try, f.query))
-                }
-                else -> {
-                    if (f.shows.isNotEmpty()) item(key = "found-shows") {
-                        SectionHeader(tr(R.string.shows))
-                        ItemCarousel(f.shows, { nav.open(it, onSong) })
-                    }
-                    if (f.episodes.isNotEmpty()) {
-                        item(key = "found-eps-h") { SectionHeader(tr(R.string.episodes)) }
-                        // YouTube's search can list an episode twice: each row a key of its own (#330's kind).
-                        val eps = f.episodes.take(30)
-                        val keys = com.prism.music.ui.components.rowKeys(eps) { "fe:" + it.id }
-                        items(eps.size, key = { keys[it] }) { i ->
-                            val song = eps[i]
-                            EpisodeRow(Episode(song, date = null, description = null), showShow = true) { playEpisode(c, song, tr(R.string.podcast_search)) }
-                        }
-                    }
+        // Search the shows added by RSS, and their episodes, on the phone as you type.
+        if (query.trim().length >= 2) {
+            val words = query.trim().lowercase().split(Regex("\\s+"))
+            val mine = rssShows.orEmpty()
+            val showHits = mine.filter { sh -> val hay = (sh.title + " " + (sh.author ?: "") + " " + (sh.description ?: "")).lowercase(); words.all { it in hay } }
+            val epHits = mine.flatMap { sh -> sh.episodes.map { sh to it } }.filter { (sh, e) -> val hay = (e.title + " " + sh.title).lowercase(); words.all { it in hay } }.take(60).map { (sh, e) -> e.episodeSong(sh) }
+            if (showHits.isEmpty() && epHits.isEmpty()) item(key = "none") { EmptyState(PrismIcons.Podcasts, tr(R.string.nothing_found), tr(R.string.no_shows_or_episodes_for_try, query.trim())) }
+            if (showHits.isNotEmpty()) item(key = "found-shows") { RssShowsSection(showHits) { addingRss = true } }
+            if (epHits.isNotEmpty()) {
+                item(key = "found-eps-h") { SectionHeader(tr(R.string.episodes)) }
+                val keys = com.prism.music.ui.components.rowKeys(epHits) { "fe:" + it.id }
+                items(epHits.size, key = { keys[it] }) { i ->
+                    val song = epHits[i]
+                    EpisodeRow(Episode(song, date = null, description = null), showShow = true) { playEpisode(c, song, tr(R.string.podcast_search)) }
                 }
             }
             return@SubPage
@@ -188,16 +158,9 @@ fun PodcastsScreen(bottomPadding: Dp) {
                         EpisodeRow(Episode(song, date = null, description = null), showShow = true) { playEpisode(c, song, tr(R.string.episodes_for_later)) }
                     }
                 }
-                if (!signedIn && resume.isEmpty()) item(key = "hint") {
-                    Text(
-                        tr(R.string.sign_in_to_see_the_shows),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    )
-                }
                 home.shelves.forEachIndexed { place, shelf -> shelfItems(shelf, place = place) { nav.open(it, onSong) } }
-                if (home.shelves.isEmpty() && home.yourShows.isEmpty()) item {
-                    EmptyState(PrismIcons.Podcasts, tr(R.string.no_podcasts_page_here), tr(R.string.prism_music_s_podcasts_page_isn))
+                if (rssShows.orEmpty().isEmpty()) item(key = "nothing") {
+                    EmptyState(PrismIcons.Podcasts, "No podcasts yet", "Add one with its RSS address.")
                 }
             }
         }

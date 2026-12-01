@@ -1,6 +1,11 @@
 # What's new
-- Privacy: Google cloud backup is off, so your check-ins, contacts and listening history stay on this phone
-- Removed leftover permissions (camera, display over other apps, full-screen notifications)
-- Links to a talk (anchorwave.app/t/...) and to a Meeting Room (anchorwave.app/r/...) open in the app
-- Reminders come back after an update, a restart, or a time or time-zone change
-- Anchorwave no longer shows up for YouTube Music links or in every app's Share list
+- Talks keep your place: a talk you leave half-way picks up where you stopped, and Listen shows "x min left"
+- A dropped connection in the middle of a talk waits and carries on instead of skipping the talk; talks now have 15-second back and 30-second ahead buttons
+- The player's Download button works for talks; Downloads in Library shows the talks you saved
+- Library: Speakers lists the speakers; no more "sign in to YouTube Music" prompts; Podcasts is just your shows, with search that finds them
+- The tab bar no longer covers the buttons on Breathe, Ride it out, the meeting scripts and the update page; those pages scroll
+- Meeting Room: needs a first name to join, scrolls above the keyboard, reconnects after a drop
+- "Call someone": tap a person to call them
+- Watching a video pauses the talk, works in landscape, and blocks advertising and tracking addresses
+- Reminders for your group come back after an update or restart; the app no longer announces "your year in music"
+- Wording and branding fixes in every language
