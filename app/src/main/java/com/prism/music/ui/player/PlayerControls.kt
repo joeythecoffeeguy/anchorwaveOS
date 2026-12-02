@@ -1229,7 +1229,7 @@ private fun PillSegment(
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = Color.White.copy(alpha = when { !enabled -> 0.25f; dimmed -> 0.4f; highlighted -> 1f; else -> 0.7f })
+        val tint = Color.White.copy(alpha = when { !enabled -> 0.25f; highlighted -> 1f; else -> 0.7f })
         Crossfade(Triple(icon, label, loading), animationSpec = tween(200), label = "segment") { (ic, lb, busy) ->
             if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 1.5.dp, modifier = Modifier.size(20.dp))
             else if (ic != null) Icon(ic, description, tint = tint, modifier = Modifier.size(24.dp))
@@ -1249,7 +1249,7 @@ private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boo
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = Color.White.copy(alpha = when { !enabled -> 0.25f; highlighted -> 1f; else -> 0.7f }), modifier = Modifier.size(25.dp))
+        Icon(icon, description, tint = Color.White.copy(alpha = when { !enabled -> 0.25f; dimmed -> 0.4f; highlighted -> 1f; else -> 0.7f }), modifier = Modifier.size(25.dp))
         OnMark(highlighted && enabled)
     }
 }
