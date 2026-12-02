@@ -55,7 +55,12 @@ object PodcastCategories {
 
     private val topicIds = listOf("start", "steps", "stories", "sobriety", "surrender", "higher-power", "conventions", "workshops", "history")
 
-    val topics: List<Topic> get() = topicIds.mapNotNull { Topics.find(it) }
+    private val womenRe = Regex("\\bwom[ae]n\\b|\\bfemales?\\b|\\bwives\\b|\\bsisters?\\b|\\bladies\\b|\\bshe\\b", RegexOption.IGNORE_CASE)
+
+    /** Episodes whose title speaks of women: women's conferences, women in meetings, and so on. */
+    private val women = Topic("women", "Women", 0xFFC0479B, 0xFF8E2F70) { womenRe.containsMatchIn(it.title) }
+
+    val topics: List<Topic> get() = listOf(women) + topicIds.mapNotNull { Topics.find(it) }
 
     private fun entryOf(e: RssEpisode): AnchorwaveTalks.Entry {
         val year = e.publishedAt?.let { Calendar.getInstance().apply { timeInMillis = it }.get(Calendar.YEAR) }

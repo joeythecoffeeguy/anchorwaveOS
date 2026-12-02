@@ -1,4 +1,5 @@
 # What's new
+- Three more podcasts: Alcoholics Anonymous speakers (SpeakerTap, with women's conference talks), ESSAY Magazine (SA's own journal) and SHE RECOVERS. Podcasts also has a Women topic that gathers the episodes about women
 - Meetings: a new Women’s filter and a women-only mark. None are listed yet, so it shows SA’s women’s contact line (1-866-424-8777) and a link to SA’s page for women
 - The Transcript and Summary buttons now show in the player's bottom row. They look dimmer for a talk that has none yet, and tapping one then tells you they are made a few talks each day
 - The ⋯ menu on a talk now offers Download, Read the transcript and More from this speaker (no more radio, credits, best part or other music items); videos lose the music items too. A few unlabelled buttons now have names for TalkBack
