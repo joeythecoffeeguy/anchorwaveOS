@@ -105,11 +105,18 @@ fun PodcastsScreen(bottomPadding: Dp) {
     val onSong: (SongItem) -> Unit = { playEpisode(c, it.song, tr(R.string.podcasts)) }
     // Search right here: shows and episodes only, as you type (a moment after the last key).
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var view by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("Shows") }
     SubPage(tr(R.string.podcasts), bottomPadding) {
         item(key = "search") {
             com.prism.music.ui.components.SearchField(query, tr(R.string.search_shows_and_episodes), { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
+        item(key = "views") { PodcastChips(view) { view = it } }
         // Search the shows added by RSS, and their episodes, on the phone as you type.
+        if (query.trim().length < 2 && view != "Shows") {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            podcastCategoryItems(view, rssShows.orEmpty(), ctx) { nav.go(it) }
+            return@SubPage
+        }
         if (query.trim().length >= 2) {
             val words = query.trim().lowercase().split(Regex("\\s+"))
             val mine = rssShows.orEmpty()
@@ -349,6 +356,12 @@ private fun RssShowsSection(shows: List<com.prism.music.data.podcast.RssShow>, o
                         Text(
                             show.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp),
+                        )
+                        Text(
+                            com.prism.music.data.anchorwave.PodcastCategories.fellowshipTitle(
+                                com.prism.music.data.anchorwave.PodcastCategories.of(androidx.compose.ui.platform.LocalContext.current, show),
+                            ),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }

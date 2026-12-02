@@ -1250,8 +1250,8 @@
     <string name="episodes_for_later">Episodes for later</string>
     <string name="sign_in_to_see_the_shows">Sign in to see the shows you follow on YouTube Music. Shows you open here can be shared or played without an account.</string>
     <string name="latest_episode">Latest episode</string>
-    <string name="rss_add_a_podcast">Add a podcast by RSS</string>
-    <string name="rss_your_shows">Added by RSS</string>
+    <string name="rss_add_a_podcast">Add a podcast</string>
+    <string name="rss_your_shows">Your shows</string>
     <string name="rss_feed_address">The show\'s feed address</string>
     <string name="rss_add_info">Paste the address of a show\'s RSS feed; its website or host usually lists it. Anchorwave reads the feed from the podcast\'s own server and plays episodes from there, with no YouTube and no account. The show is kept on this phone and goes in your backups. Anchorwave uses secure connections only, and only for addresses on the public internet.</string>
     <string name="rss_remove_show">Remove show</string>

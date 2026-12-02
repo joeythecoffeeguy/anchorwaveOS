@@ -1,4 +1,5 @@
 # What's new
+- Podcasts are sorted: Shows, Fellowship (AA, NA, SA, Al-Anon, Recovery in general; move any show to another), Topics (steps, stories, sobriety and more, from episode titles) and Hosts. Each show shows its fellowship
 - Add a podcast: paste a Spotify, YouTube, YouTube Music or Apple Podcasts link, a feed address, or type a show's name, and Anchorwave finds its public feed and adds it. No sign-in. It replaces the old Accounts page (YouTube Music, Spotify, Discord, Last.fm), and the Podcasts page's Add button opens it
 - Settings: a new "More settings" row at the bottom opens the full list of settings pages, with search (Looks, Player, Home and Library, Car and more). Nothing above it changed
 - Android Auto and Bluetooth car screens now show your talks: Talks, Topics, Downloads and Podcasts, with Continue listening, Favourites, Speakers, short and long talks, latest podcast episodes, videos as audio, search and voice ("play Sober Cast"). Only the car, Google's Assistant and the system can browse them now
