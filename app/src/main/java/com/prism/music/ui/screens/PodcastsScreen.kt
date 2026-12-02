@@ -116,7 +116,7 @@ fun PodcastsScreen(bottomPadding: Dp) {
             val showHits = mine.filter { sh -> val hay = (sh.title + " " + (sh.author ?: "") + " " + (sh.description ?: "")).lowercase(); words.all { it in hay } }
             val epHits = mine.flatMap { sh -> sh.episodes.map { sh to it } }.filter { (sh, e) -> val hay = (e.title + " " + sh.title).lowercase(); words.all { it in hay } }.take(60).map { (sh, e) -> e.episodeSong(sh) }
             if (showHits.isEmpty() && epHits.isEmpty()) item(key = "none") { EmptyState(PrismIcons.Podcasts, tr(R.string.nothing_found), tr(R.string.no_shows_or_episodes_for_try, query.trim())) }
-            if (showHits.isNotEmpty()) item(key = "found-shows") { RssShowsSection(showHits) { addingRss = true } }
+            if (showHits.isNotEmpty()) item(key = "found-shows") { RssShowsSection(showHits) { nav.go(com.prism.music.ui.Routes.settings("accounts_sharing")) } }
             if (epHits.isNotEmpty()) {
                 item(key = "found-eps-h") { SectionHeader(tr(R.string.episodes)) }
                 val keys = com.prism.music.ui.components.rowKeys(epHits) { "fe:" + it.id }
@@ -138,7 +138,7 @@ fun PodcastsScreen(bottomPadding: Dp) {
             }
         }
         // On the phone, so here whatever YouTube's page below does.
-        item(key = "rss") { RssShowsSection(rssShows.orEmpty()) { addingRss = true } }
+        item(key = "rss") { RssShowsSection(rssShows.orEmpty()) { nav.go(com.prism.music.ui.Routes.settings("accounts_sharing")) } }
         when (val st = load.state) {
             Load.Loading -> item { LoadingState() }
             is Load.Err -> item { ErrorState(st.message) { load.reload(false) } }

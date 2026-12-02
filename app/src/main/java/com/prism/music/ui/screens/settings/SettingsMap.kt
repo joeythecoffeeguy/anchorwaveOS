@@ -76,7 +76,7 @@ enum class SettingsPageId(
         tr(R.string.devices_connections), tr(R.string.prism_connect_cast_remote_handoff) + " " + tr(R.string.cast_casting_google_cast_google_tv),
     ),
     ACCOUNTS_SHARING(
-        "accounts_sharing", SettingsRootGroup.CONNECTIONS, tr(R.string.root_accounts_sharing), PrismIcons.Groups,
+        "accounts_sharing", SettingsRootGroup.CONNECTIONS, "Add a podcast", PrismIcons.Groups,
         listOf(tr(R.string.devices_connections), tr(R.string.discord), LAST_FM, tr(R.string.spotify)).joinToString(" "),
         tr(R.string.rich_presence_status) + " " + tr(R.string.lastfm_last_fm_scrobble_scrobbling),
     ),
@@ -300,7 +300,7 @@ fun SettingsPageContent(page: SettingsPageId, bottomPadding: Dp, find: String? =
         SettingsPageId.RECOMMENDATIONS_HISTORY -> RecommendationsHistoryPage(bottomPadding, find, showBack, onSearch)
         SettingsPageId.CAR -> CarPage(bottomPadding, find, showBack, onSearch)
         SettingsPageId.SPEAKERS_TVS_BROWSER -> SpeakersTvsBrowserPage(bottomPadding, find, showBack, onSearch)
-        SettingsPageId.ACCOUNTS_SHARING -> AccountsSharingPage(bottomPadding, find, showBack, onSearch)
+        SettingsPageId.ACCOUNTS_SHARING -> com.prism.music.ui.screens.AnchorwaveAddPodcastPage(bottomPadding)
         // One untitled card: there is no group to open it at.
         SettingsPageId.LANGUAGE_REGION -> LanguageRegionPage(bottomPadding, showBack, onSearch)
         SettingsPageId.BACKUP_ABOUT -> BackupAboutPage(bottomPadding, find, showBack, onSearch)
