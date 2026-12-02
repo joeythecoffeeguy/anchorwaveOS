@@ -55,6 +55,8 @@ class MediaTree(private val c: AppContainer) {
         const val TOPICS = "topics"
         const val TOPIC = "tp:"
         const val SPEAKERS = "speakers"
+        const val TAGS = "tags"
+        const val TAG = "tg:"
         const val SPEAKER = "sp:"
         const val PODCASTS = "podcasts"
         const val SHOW = "ps:"
@@ -193,6 +195,7 @@ class MediaTree(private val c: AppContainer) {
                 folder(LIKED, "Favourite talks", art = c.covers.custom("liked"), type = MediaMetadata.MEDIA_TYPE_PLAYLIST, fallback = "ic_auto_liked"),
                 folder(NEW_HERE, "New here", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
                 folder(SPEAKERS, "Speakers", type = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
+                folder(TAGS, "Tags", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
                 folder(SHORT, "Short talks", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
                 folder(LONG, "Long talks", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
                 folder(ALL_TALKS, "All talks", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
@@ -203,6 +206,12 @@ class MediaTree(private val c: AppContainer) {
             folder(TOPIC + t.id, t.title, talkCount(n), type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
         }
         parentId.startsWith(TOPIC) -> Topics.find(parentId.removePrefix(TOPIC))?.let { t -> talkList(parentId, t.title, Topics.talksIn(t, talks.entries.value, talkSongs()) + com.prism.music.data.anchorwave.PodcastCategories.episodesInTalkTopic(c.app, t, c.rssPodcasts.shows.value)) } ?: emptyList()
+        parentId == TAGS -> {
+            val counts = c.awTags.counts(talkSongs(), c.rssPodcasts.shows.value)
+            c.awTags.data.value?.groups.orEmpty().values.flatten().filter { (counts[it] ?: 0) > 0 }
+                .map { t -> folder(TAG + t, t, "${counts[t]} to listen to", type = MediaMetadata.MEDIA_TYPE_PLAYLIST) }
+        }
+        parentId.startsWith(TAG) -> parentId.removePrefix(TAG).let { t -> talkList(parentId, t, c.awTags.songsWith(t, talkSongs(), c.rssPodcasts.shows.value).take(200)) }
         parentId == SPEAKERS -> speakerCounts().map { (name, n) -> folder(SPEAKER + name, name, talkCount(n), type = MediaMetadata.MEDIA_TYPE_ARTIST) }
         parentId.startsWith(SPEAKER) -> parentId.removePrefix(SPEAKER).let { name ->
             talkList(parentId, name, talkSongs().filter { it.artists.firstOrNull()?.name == name })

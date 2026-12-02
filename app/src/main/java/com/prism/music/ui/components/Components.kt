@@ -731,6 +731,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     var sharing by remember { mutableStateOf(false) }
     var credits by remember { mutableStateOf(false) }
     var versions by remember { mutableStateOf(false) }
+    var awDetails by remember { mutableStateOf(false) }
     val picks by c.versions.picks.collectAsState()
     val isLiked = song.id in liked
     val standIns by c.downloadStandIns.collectAsState()
@@ -762,6 +763,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     var details by remember { mutableStateOf(false) }
     if (details) { SongDetailsSheet(song) { details = false; onDismiss() }; return }
     if (versions) { SongVersionsSheet(song) { versions = false; onDismiss() }; return }
+    if (awDetails) { com.prism.music.ui.screens.TalkDetailsSheet(song) { awDetails = false; onDismiss() }; return }
     // #305: the song's own cover.
     var cover by remember { mutableStateOf(false) }
     if (cover) { CoverPickSheet(CoverFor.OfSong(song, c.covers.songKey(song.id))) { cover = false; onDismiss() }; return }
@@ -791,12 +793,13 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
         // Straight to its most replayed stretch (or its chorus).
         if (song.isEpisode || song.isLive || guest != null || talk || video) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) },
         song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } },
+        if (talk || rss) ActionItem(PrismIcons.Tag, "Details & tags", keepOpen = true) { awDetails = true } else null,
         if (talkReady) ActionItem(PrismIcons.Lyrics, "Read the transcript") { nav.go("aw-transcript/" + talkDriveId) } else null,
         if (!talk) null else song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }?.let { n -> ActionItem(PrismIcons.Person, "More from $n") { nav.go("aw-speaker/" + android.net.Uri.encode(n)) } },
         if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
         else if (song.isEpisode) ActionItem(PrismIcons.DoneAll, tr(R.string.mark_as_played)) { c.episodes.markPlayed(song.id) } else null,
         if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true },
-        if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true },
+        if (false) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true },
         // A picked version's album and artists (#328): it plays as that recording.
         if (talk || video) null else shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.go(Routes.album(id)) } },
     ) + (if (talk || video) emptyList() else goToArtists(shown) { route -> nav.go(route) }) + listOfNotNull(

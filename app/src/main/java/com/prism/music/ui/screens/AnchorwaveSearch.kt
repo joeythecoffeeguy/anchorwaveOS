@@ -261,6 +261,13 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
         } else {
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Top results", "Talks", "Speakers", "Topics", "Podcasts", "Videos").forEachIndexed { i, t -> FilterChip(selected = chip == i, onClick = { chip = i }, label = { Text(t, maxLines = 1) }) }
+                FilterChip(selected = false, onClick = { nav.go("aw-tags") }, label = { Text("Tags", maxLines = 1) })
+            }
+            // Tags whose name matches what was typed.
+            val tagData by c.awTags.data.collectAsState()
+            val tagHits = remember(tagData, words) { if (words.isEmpty()) emptyList() else tagData?.vocab.orEmpty().filter { t -> words.all { it in t.lowercase() } }.take(6) }
+            if (tagHits.isNotEmpty()) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tagHits.forEach { t -> FilterChip(selected = false, onClick = { saveRecent(query); nav.go("aw-tag/" + android.net.Uri.encode(t)) }, label = { Text("\u2728 $t", maxLines = 1) }) }
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                 when (chip) {

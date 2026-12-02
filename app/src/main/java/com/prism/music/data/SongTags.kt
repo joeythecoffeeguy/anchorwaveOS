@@ -117,7 +117,8 @@ class TagStore(private val db: PrismDatabase, scope: CoroutineScope, private val
         fun clean(typed: String): String? = typed.trim().replace(Regex("\\s+"), " ").take(MAX_LENGTH).trim().takeIf { it.isNotEmpty() }
 
         /** Songs and files; a feed's episodes come and go with the feed. */
-        fun taggable(s: Song) = !s.isRss
+        // Podcast episodes can carry a listener's own tags too (Anchorwave).
+        fun taggable(s: Song) = true
 
         /**
          * The tags in a database file that Room hasn't opened (a restore, before the app starts): read straight from it,

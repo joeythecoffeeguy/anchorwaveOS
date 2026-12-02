@@ -547,6 +547,8 @@ class AppContainer(val app: Application) {
     val today by lazy { com.prism.music.data.anchorwave.TodayStore(app) }
     /** Anchorwave's talks, read from anchorwave.app. */
     val anchorwave by lazy { com.prism.music.data.anchorwave.AnchorwaveTalks(app, http, scope).also { it.start() } }
+    /** Smart tags for talks and podcast episodes (made on anchorwave.app), and the ones a listener hides. */
+    val awTags by lazy { com.prism.music.data.anchorwave.AnchorwaveTags(app, http, scope).also { it.start() } }
     val localMusic = com.prism.music.data.local.LocalMusic(app, scope) { settings.current.behavior.localSkipFolders }.also { music ->
         music.start()
         // #207, #249: folders ticked or unticked (or brought back by a restored backup).
