@@ -105,6 +105,7 @@ fun PodcastsScreen(bottomPadding: Dp) {
     val onSong: (SongItem) -> Unit = { playEpisode(c, it.song, tr(R.string.podcasts)) }
     // Search right here: shows and episodes only, as you type (a moment after the last key).
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var view by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("Shows") }
     SubPage(tr(R.string.podcasts), bottomPadding) {
         item(key = "search") {
@@ -113,7 +114,6 @@ fun PodcastsScreen(bottomPadding: Dp) {
         item(key = "views") { PodcastChips(view) { view = it } }
         // Search the shows added by RSS, and their episodes, on the phone as you type.
         if (query.trim().length < 2 && view != "Shows") {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
             podcastCategoryItems(view, rssShows.orEmpty(), ctx) { nav.go(it) }
             return@SubPage
         }
