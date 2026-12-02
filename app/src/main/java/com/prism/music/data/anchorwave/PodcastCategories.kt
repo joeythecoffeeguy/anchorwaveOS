@@ -69,6 +69,23 @@ object PodcastCategories {
 
     fun episodeInTopic(topic: Topic, e: RssEpisode) = topic.matches(entryOf(e))
 
+    /**
+     * The podcast episodes that belong to one of the talks' topics, newest first: by title like the talks, and for the
+     * SA and AA topics by the fellowship of the show. The year-based topics (Recent Years, Classics) take no episodes.
+     */
+    fun episodesInTalkTopic(c: Context, topic: Topic, shows: List<RssShow>): List<Song> {
+        if (topic.id == "recent" || topic.id == "classics") return emptyList()
+        return shows.flatMap { sh ->
+            val byFellowship = topic.id == "sa" || topic.id == "aa"
+            if (byFellowship && of(c, sh) != topic.id) emptyList()
+            else sh.episodes.filter { byFellowship || episodeInTopic(topic, it) }.take(if (byFellowship) 15 else 400).map { it to sh }
+        }.sortedByDescending { it.first.publishedAt ?: 0L }.map { (e, sh) -> e.song(sh) }.distinctBy { it.id }
+    }
+
+    /** Every topic with how many talks and podcast episodes it holds (only those that hold any). */
+    fun topicsWithCounts(entries: List<AnchorwaveTalks.Entry>, shows: List<RssShow>, c: Context): List<Pair<Topic, Int>> =
+        Topics.all.map { t -> t to (entries.count(t.matches) + episodesInTalkTopic(c, t, shows).size) }.filter { it.second > 0 }
+
     /** Every episode of [shows] in [topic], newest first. */
     fun episodesIn(topic: Topic, shows: List<RssShow>): List<Song> =
         shows.flatMap { sh -> sh.episodes.filter { episodeInTopic(topic, it) }.map { it to sh } }

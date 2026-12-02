@@ -111,9 +111,11 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
     LaunchedEffect(Unit) { c.db.plays().historyFlow(60, 0).collect { rows -> recentIds = rows.map { it.song.id }.distinct() } }
     // Talks left part-way come first, with how long is left.
     val inProgress by c.episodes.inProgress.collectAsState()
-    val resumeLeft = remember(inProgress) { inProgress.filter { it.song.id.startsWith(AnchorwaveTalks.PREFIX) }.associate { it.song.id to it.leftMs } }
-    val recent = remember(recentIds, songs, resumeLeft) { val by = songs.associateBy { it.id }; (resumeLeft.keys.toList() + recentIds).distinct().mapNotNull { by[it] }.take(10) }
-    val topics = remember(entries) { Topics.withTalks(entries) }
+    // Talks and podcast episodes left part-way, together.
+    val resumeLeft = remember(inProgress) { inProgress.filter { it.song.id.startsWith(AnchorwaveTalks.PREFIX) || it.song.isRss }.associate { it.song.id to it.leftMs } }
+    val recent = remember(recentIds, songs, resumeLeft, inProgress) { val by = songs.associateBy { it.id } + inProgress.filter { it.song.isRss }.associate { it.song.id to it.song }; (resumeLeft.keys.toList() + recentIds).distinct().mapNotNull { by[it] }.take(10) }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val topics = remember(entries, shows) { com.prism.music.data.anchorwave.PodcastCategories.topicsWithCounts(entries, shows, appCtx) }
     val start = remember(entries, songs) { Topics.find("start")?.let { Topics.talksIn(it, entries, songs) }.orEmpty().take(12) }
     val speakers = remember(songs) { songs.mapNotNull { s -> s.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() } }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key to it.value } }
     val short = remember(songs) { songs.filter { it.durationSec in 600..2100 }.shuffled(java.util.Random(7)).take(12) }

@@ -56,7 +56,8 @@ data class RssShow(
 fun RssEpisode.song(show: RssShow) = Song(
     id = id,
     title = title.ifBlank { tr(R.string.episode) },
-    artists = listOf(ArtistRef(show.title)),
+    // Marked as a podcast wherever it is listed with talks.
+    artists = listOf(ArtistRef(show.title + " \u00b7 Podcast")),
     durationSec = durationSec,
     thumbnail = image ?: show.image,
     isEpisode = true,

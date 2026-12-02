@@ -93,7 +93,7 @@ fun TopicTile(topic: Topic, modifier: Modifier = Modifier, count: Int? = null, o
         }
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
             Text(topic.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp, maxLines = 2)
-            if (count != null) Text("$count talks", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+            if (count != null) Text("$count talks & episodes", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
         }
     }
 }
@@ -130,7 +130,9 @@ fun TopicsStrip() {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val entries by c.anchorwave.entries.collectAsState()
-    val topics = remember(entries) { Topics.withTalks(entries).filter { it.first.id != "sa" && it.first.id != "aa" } }
+    val rssShows by c.rssPodcasts.shows.collectAsState()
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val topics = remember(entries, rssShows) { com.prism.music.data.anchorwave.PodcastCategories.topicsWithCounts(entries, rssShows, appCtx).filter { it.first.id != "sa" && it.first.id != "aa" } }
     if (topics.isEmpty()) return
     Column(Modifier.padding(top = 4.dp)) {
         SectionHeader("Topics") { nav.go("aw-topics") }
@@ -147,12 +149,14 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
     val context = LocalContext.current
     val songs by c.anchorwave.songs.collectAsState()
     val entries by c.anchorwave.entries.collectAsState()
+    val rssShows by c.rssPodcasts.shows.collectAsState()
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
     val current by c.player.currentSong.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var chip by rememberSaveable { mutableStateOf(0) }
     var recent by remember { mutableStateOf(recents(context)) }
     val words = remember(query) { query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() } }
-    val topics = remember(entries) { Topics.withTalks(entries) }
+    val topics = remember(entries, rssShows) { com.prism.music.data.anchorwave.PodcastCategories.topicsWithCounts(entries, rssShows, appCtx) }
     val speakers = remember(songs) {
         songs.mapNotNull { s -> s.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() } }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key to it.value }
     }
@@ -347,7 +351,9 @@ fun AnchorwaveTopicsScreen(bottomPadding: Dp) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val entries by c.anchorwave.entries.collectAsState()
-    val topics = remember(entries) { Topics.withTalks(entries) }
+    val rssShows by c.rssPodcasts.shows.collectAsState()
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val topics = remember(entries, rssShows) { com.prism.music.data.anchorwave.PodcastCategories.topicsWithCounts(entries, rssShows, appCtx) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             IconButton(onClick = { nav.back() }) { androidx.compose.material3.Icon(PrismIcons.ArrowBack, "Back") }
@@ -366,9 +372,11 @@ fun AnchorwaveTopicScreen(id: String, bottomPadding: Dp) {
     val nav = LocalNavigator.current
     val songs by c.anchorwave.songs.collectAsState()
     val entries by c.anchorwave.entries.collectAsState()
+    val rssShows by c.rssPodcasts.shows.collectAsState()
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
     val current by c.player.currentSong.collectAsState()
     val topic = Topics.find(id)
-    val list = remember(topic, entries, songs) { topic?.let { Topics.talksIn(it, entries, songs) }.orEmpty() }
+    val list = remember(topic, entries, songs, rssShows) { topic?.let { Topics.talksIn(it, entries, songs) + com.prism.music.data.anchorwave.PodcastCategories.episodesInTalkTopic(appCtx, it, rssShows) }.orEmpty() }
     val source = QueueSource(QueueKind.LIBRARY, topic?.title ?: "Topic")
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
@@ -384,7 +392,7 @@ fun AnchorwaveTopicScreen(id: String, bottomPadding: Dp) {
                     }
                     Column(Modifier.padding(20.dp)) {
                         Text(topic.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 32.sp)
-                        Text("Topic · ${list.size} talks", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                        Text("Topic · ${list.size} talks and episodes", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
                         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(onClick = { c.player.playQueue(list, 0, source) }, enabled = list.isNotEmpty(), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(topic.c2))) { Text("Play all") }
                             OutlinedButton(onClick = { c.player.playQueue(list, 0, source, shuffle = true) }, enabled = list.isNotEmpty(), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("Shuffle") }
@@ -404,7 +412,9 @@ fun LibraryTopicsPage(bottomPadding: Dp) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val entries by c.anchorwave.entries.collectAsState()
-    val topics = remember(entries) { Topics.withTalks(entries) }
+    val rssShows by c.rssPodcasts.shows.collectAsState()
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val topics = remember(entries, rssShows) { com.prism.music.data.anchorwave.PodcastCategories.topicsWithCounts(entries, rssShows, appCtx) }
     LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(topics) { (t, n) -> TopicTile(t, Modifier.fillMaxWidth().height(96.dp), n) { nav.go("aw-topic/${t.id}") } }
     }

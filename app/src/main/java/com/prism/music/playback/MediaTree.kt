@@ -199,10 +199,10 @@ class MediaTree(private val c: AppContainer) {
                 folder(VIDEOS, "Videos (audio only)", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
             )
         }
-        parentId == TOPICS -> Topics.withTalks(talks.entries.value).map { (t, n) ->
+        parentId == TOPICS -> com.prism.music.data.anchorwave.PodcastCategories.topicsWithCounts(talks.entries.value, c.rssPodcasts.shows.value, c.app).map { (t, n) ->
             folder(TOPIC + t.id, t.title, talkCount(n), type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
         }
-        parentId.startsWith(TOPIC) -> Topics.find(parentId.removePrefix(TOPIC))?.let { t -> talkList(parentId, t.title, Topics.talksIn(t, talks.entries.value, talkSongs())) } ?: emptyList()
+        parentId.startsWith(TOPIC) -> Topics.find(parentId.removePrefix(TOPIC))?.let { t -> talkList(parentId, t.title, Topics.talksIn(t, talks.entries.value, talkSongs()) + com.prism.music.data.anchorwave.PodcastCategories.episodesInTalkTopic(c.app, t, c.rssPodcasts.shows.value)) } ?: emptyList()
         parentId == SPEAKERS -> speakerCounts().map { (name, n) -> folder(SPEAKER + name, name, talkCount(n), type = MediaMetadata.MEDIA_TYPE_ARTIST) }
         parentId.startsWith(SPEAKER) -> parentId.removePrefix(SPEAKER).let { name ->
             talkList(parentId, name, talkSongs().filter { it.artists.firstOrNull()?.name == name })
