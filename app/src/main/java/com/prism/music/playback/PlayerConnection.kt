@@ -1030,7 +1030,12 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
     // 1.8.8 (plan-mix §2.3a item 1): Prism's own skips go through the service's skip path first ("Blend when I skip"),
     // as the notification's, the car's and the headset's do; with it off (or not taken over) they are today's.
     fun next() = withPlayer { p -> if (service?.skipBlend(SkipKind.NEXT) != true) p.seekToNext() }
-    fun previous() = withPlayer { p -> if (service?.skipBlend(SkipKind.PREVIOUS) != true) p.seekToPrevious() }
+    fun previous() = withPlayer { p ->
+        // A talk is long: Previous never throws away the place you are at, it steps back 30 seconds (holding it goes to the talk before).
+        val id = p.currentMediaItem?.mediaId
+        if (id != null && com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(id)) { p.seekTo((p.currentPosition - 30_000L).coerceAtLeast(0L)); return@withPlayer }
+        if (service?.skipBlend(SkipKind.PREVIOUS) != true) p.seekToPrevious()
+    }
     /** The song before, wherever this one is (#481: Previous held): the player's own previous item, so shuffle's order. */
     fun previousSong() = withPlayer { p ->
         val before = p.previousMediaItemIndex

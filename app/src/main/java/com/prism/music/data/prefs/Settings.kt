@@ -548,7 +548,7 @@ data class GesturePrefs(
     val coverLongPress: PlayerGesture = PlayerGesture.NONE,
     val miniSwipeLeft: PlayerGesture = PlayerGesture.NEXT,
     val miniSwipeRight: PlayerGesture = PlayerGesture.PREVIOUS,
-    val miniSwipeDown: PlayerGesture = PlayerGesture.STOP,
+    val miniSwipeDown: PlayerGesture = PlayerGesture.NONE,
     /** Swiping the mini player up (#149, 1.7.7): it did nothing before, so opening the player changes no habit. */
     val miniSwipeUp: PlayerGesture = PlayerGesture.OPEN,
 )

@@ -44,6 +44,15 @@ private val PRESETS = listOf(
     SpeedPreset(tr(R.string.a_little_faster), 1.1f, 0),
 )
 
+/** A talk's quick picks: speed only, the voice stays natural. */
+private val TALK_PRESETS = listOf(
+    SpeedPreset("As recorded", 1f, 0),
+    SpeedPreset("A little slower", 0.85f, 0),
+    SpeedPreset("A little faster", 1.15f, 0),
+    SpeedPreset("1.5\u00d7", 1.5f, 0),
+    SpeedPreset("2\u00d7", 2f, 0),
+)
+
 /**
  * Speed & pitch for songs (1.7.8, R12, Reddit OldCake6036): speed 0.5–2× and pitch ±12 semitones, each on its own, plus
  * quick picks; for now (this session), or kept as what Prism starts with (Settings → Playback & sound). Podcasts keep
@@ -58,14 +67,18 @@ fun SpeedPitchSheet(song: Song, onDismiss: () -> Unit) {
     val pitch by pc.musicPitch.collectAsState()
     val settings by c.settings.flow.collectAsState()
     val isDefault = settings.sound.musicSpeed == speed && settings.sound.musicPitch == pitch
+    // A talk is speech: speed only, with the pitch kept natural (a moved pitch would make a voice sound wrong).
+    val speech = com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(song.id)
+    androidx.compose.runtime.LaunchedEffect(speech) { if (speech && pitch != 0) pc.setMusicPitch(0) }
     ActionSheet(song.thumbnail, onDismiss) { _ ->
-        ActionHeader(song.thumbnail, tr(R.string.speed_pitch_2), if (speed == 1f && pitch == 0) tr(R.string.as_recorded) else "${speedText(speed)} · ${pitchText(pitch)}")
+        ActionHeader(song.thumbnail, if (speech) "Speed" else tr(R.string.speed_pitch_2), if (speed == 1f && pitch == 0) tr(R.string.as_recorded) else if (speech) speedText(speed) else "${speedText(speed)} · ${pitchText(pitch)}")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.speed), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 Text(speedText(speed), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
             }
             PrismSlider(speed, { pc.setMusicSpeed((it * 20).roundToInt() / 20f) }, valueRange = 0.5f..2f, steps = 29)
+            if (!speech) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.pitch), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 Text(pitchText(pitch), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
@@ -75,9 +88,10 @@ fun SpeedPitchSheet(song: Song, onDismiss: () -> Unit) {
                 tr(R.string.semitones_up_or_down_apart_from),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            }
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PRESETS.forEach { p ->
+                (if (speech) TALK_PRESETS else PRESETS).forEach { p ->
                     PrismChip(speed == p.speed && pitch == p.pitch, { pc.setMusicSpeed(p.speed); pc.setMusicPitch(p.pitch) }, p.name)
                 }
             }
