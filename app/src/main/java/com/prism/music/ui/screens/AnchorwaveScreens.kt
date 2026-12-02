@@ -87,6 +87,7 @@ fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
                 Triple("Language", "Language and region", "language"),
                 Triple("About and licences", "Open source, backup", "about"),
             ).forEach { (title, detail, key) -> LibraryCard(title, detail) { nav.go(Routes.settings(key)) } }
+            LibraryCard("More settings", "All pages, with search: Looks, Player, Car and more") { nav.go(Routes.settings("all")) }
             androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = bottomPadding + 16.dp))
         }
     }
