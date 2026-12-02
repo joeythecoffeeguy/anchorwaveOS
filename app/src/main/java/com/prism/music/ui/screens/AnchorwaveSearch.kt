@@ -51,6 +51,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -201,7 +203,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
             onValueChange = { query = it; if (it.isBlank()) chip = 0 },
             singleLine = true,
             placeholder = { Text("Talks, speakers, topics, podcasts, videos") },
-            trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = ""; chip = 0 }) { Text("✕") } },
+            trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = ""; chip = 0 }) { Text("✕", modifier = Modifier.semantics { contentDescription = "Clear search" }) } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { saveRecent(query) }),
             shape = RoundedCornerShape(28.dp),
@@ -307,7 +309,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                                         showHits.isNotEmpty() -> showHits[0].episodes.take(30).map { it.song(showHits[0]) }
                                         else -> found.take(1)
                                     }
-                                    if (playable.isNotEmpty()) Button(onClick = { saveRecent(query); c.player.playQueue(playable, 0, source) }, shape = CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) { Text("▶", fontSize = 16.sp) }
+                                    if (playable.isNotEmpty()) Button(onClick = { saveRecent(query); c.player.playQueue(playable, 0, source) }, shape = CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) { Text("▶", fontSize = 16.sp, modifier = Modifier.semantics { contentDescription = "Play all results" }) }
                                 }
                             }
                         }

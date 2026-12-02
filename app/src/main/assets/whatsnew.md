@@ -1,4 +1,5 @@
 # What's new
+- The ⋯ menu on a talk now offers Download, Read the transcript and More from this speaker (no more radio, credits, best part or other music items); videos lose the music items too. A few unlabelled buttons now have names for TalkBack
 - Talks: the speed sheet is speed only (no pitch, so voices stay natural), and Previous steps back 30 seconds instead of restarting the talk. Swiping the mini player down no longer stops playback
 - Talks now show their coloured cover on the lock screen, in the notification and in the car. The status-bar icon is now an anchor. The microphone, file-reading and Wi-Fi-discovery permissions are gone, and the sleep timer says "End of talk"
 - Podcasts are sorted: Shows, Fellowship (AA, NA, SA, Al-Anon, Recovery in general; move any show to another), Topics (steps, stories, sobriety and more, from episode titles) and Hosts. Each show shows its fellowship

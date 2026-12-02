@@ -103,7 +103,7 @@ fun MeetingRoomCard() {
     val inRoom = store.session != null
     Surface(shape = RoundedCornerShape(24.dp), color = BlueSoft, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable { nav.go("aw-room") }) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp).background(Blue, CircleShape), contentAlignment = Alignment.Center) { Text("◔", color = Color.White, fontSize = 22.sp) }
+            Box(Modifier.size(44.dp).background(Blue, CircleShape), contentAlignment = Alignment.Center) { Text("◔", color = Color.White, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Timer" }) }
             Column(Modifier.weight(1f)) {
                 Text(if (inRoom) "Open your room" else "Meeting Room", color = OnBlueSoft, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (inRoom) "Room ${store.session?.code}" else "Whose turn it is and the time left, while your meeting runs", color = OnBlueSoft.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 16.sp)

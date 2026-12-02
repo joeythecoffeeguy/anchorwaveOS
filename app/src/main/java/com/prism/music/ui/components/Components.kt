@@ -741,6 +741,13 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     val local = song.isLocal
     // An episode from a feed isn't on YouTube either: no download, sharing, likes or playlists for it.
     val rss = song.isRss
+    // Anchorwave: a talk (on its own server) and a video (a YouTube channel's) are not songs: they get their own, shorter menus.
+    val talk = com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(song.id)
+    val video = !talk && !rss && c.videos.items.value.any { it.id == song.id }
+    val talkDriveId = song.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX)
+    val talkSaved = talk && talkDriveId in c.anchorwave.downloads.saved.collectAsState().value
+    val talkBusy = talk && talkDriveId in c.anchorwave.downloads.busy.collectAsState().value
+    val talkReady = talk && talkDriveId in c.anchorwave.ready.collectAsState().value
     val guest = (together as? com.prism.music.playback.together.TogetherState.Guest)?.takeIf { !local && !rss }
     fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
 
@@ -768,9 +775,13 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
         if (guest != null) ActionItem(PrismIcons.PersonAdd, tr(R.string.add_to_queue)) { c.together.suggest(song, next = false); toast(tr(R.string.sent_to, guest.hostName)) }
         else ActionItem(PrismIcons.QueueMusic, tr(R.string.add_to_queue)) { c.player.addToQueue(song) },
         // A radio of a podcast episode is music radio: not offered for episodes.
-        if (song.isEpisode || local) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song, announce = true) },
+        if (song.isEpisode || local || video) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song, announce = true) },
+        if (!talk) null else ActionItem(
+            if (talkSaved) PrismIcons.DownloadDone else PrismIcons.Download,
+            if (talkSaved) "Remove download" else if (talkBusy) "Saving\u2026" else "Download", active = talkSaved, keepOpen = true,
+        ) { if (talkSaved) c.anchorwave.downloads.remove(talkDriveId) else c.anchorwave.downloads.save(talkDriveId) },
         // #471: named for what a tap does once it's downloaded (it read "Downloaded", and nobody found how to remove one).
-        if (local || rss) null else ActionItem(
+        if (local || rss || video) null else ActionItem(
             if (downloaded) PrismIcons.DownloadDone else PrismIcons.Download, if (downloaded) tr(R.string.remove_download) else tr(R.string.download),
             value = if (!downloaded && dl != null) "${dl.percent.toInt().coerceAtLeast(0)}%" else null,
             active = downloaded, keepOpen = true,
@@ -778,34 +789,36 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     ).filterNotNull()
     val go = listOfNotNull(
         // Straight to its most replayed stretch (or its chorus).
-        if (song.isEpisode || song.isLive || guest != null) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) },
+        if (song.isEpisode || song.isLive || guest != null || talk || video) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) },
         song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } },
+        if (talkReady) ActionItem(PrismIcons.Lyrics, "Read the transcript") { nav.go("aw-transcript/" + talkDriveId) } else null,
+        if (!talk) null else song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }?.let { n -> ActionItem(PrismIcons.Person, "More from $n") { nav.go("aw-speaker/" + android.net.Uri.encode(n)) } },
         if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
         else if (song.isEpisode) ActionItem(PrismIcons.DoneAll, tr(R.string.mark_as_played)) { c.episodes.markPlayed(song.id) } else null,
         if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true },
         if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true },
         // A picked version's album and artists (#328): it plays as that recording.
-        shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.go(Routes.album(id)) } },
-    ) + goToArtists(shown) { route -> nav.go(route) } + listOfNotNull(
+        if (talk || video) null else shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.go(Routes.album(id)) } },
+    ) + (if (talk || video) emptyList() else goToArtists(shown) { route -> nav.go(route) }) + listOfNotNull(
         // Who performed, wrote and produced it (Reddit 1.7).
-        if (song.isEpisode || local || song.isLive) null else ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true },
+        if (song.isEpisode || local || song.isLive || video) null else ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true },
         // Its plays and dates (#211). The listener's own uploads aren't public: YouTube has nothing to say about them.
-        if (song.isEpisode || local || song.isLive || song.isUpload) null else ActionItem(PrismIcons.Replay, tr(R.string.song_details), keepOpen = true) { details = true },
+        if (song.isEpisode || local || song.isLive || song.isUpload || video) null else ActionItem(PrismIcons.Replay, tr(R.string.song_details), keepOpen = true) { details = true },
     )
     val more = extra.map { it.toAction() } + listOfNotNull(
         // Your own FLAC / MP3 files (a Local file, or the lossless file played for this song) can keep its lyrics (#16).
-        if (local || dl?.lossless == true) ActionItem(PrismIcons.Lyrics, tr(R.string.save_lyrics_into_the_file)) { c.lyricsToFiles.request(listOf(song)) } else null,
+        if (!talk && (local || dl?.lossless == true)) ActionItem(PrismIcons.Lyrics, tr(R.string.save_lyrics_into_the_file)) { c.lyricsToFiles.request(listOf(song)) } else null,
         // Another recording of it in its place (Reddit 1.7.9: an album song played as someone's cover).
-        if (song.isEpisode || local || song.isLive || guest != null) null
+        if (song.isEpisode || local || song.isLive || guest != null || video) null
         else ActionItem(PrismIcons.SwapVertical, tr(R.string.play_a_different_version), active = song.id in picks, keepOpen = true) { versions = true },
         // #305: a cover of your choosing (a photo, another version's, or back to its own).
-        if (song.isEpisode || song.isLive) null
+        if (song.isEpisode || song.isLive || talk || video) null
         else ActionItem(PrismIcons.Photo, tr(R.string.change_cover), active = c.covers.custom(c.covers.songKey(song.id)) != null, keepOpen = true) { cover = true },
-        if (song.isEpisode || local) null else videoDownloadAction(song, videos[song.id]),
-        if (song.isEpisode) null else if (song.id in disliked) ActionItem(PrismIcons.ThumbDownFilled, tr(R.string.not_for_me), active = true, keepOpen = true) { c.library.setDisliked(song, false) }
+        if (song.isEpisode || local || video) null else videoDownloadAction(song, videos[song.id]),
+        if (song.isEpisode || talk || video) null else if (song.id in disliked) ActionItem(PrismIcons.ThumbDownFilled, tr(R.string.not_for_me), active = true, keepOpen = true) { c.library.setDisliked(song, false) }
         else ActionItem(PrismIcons.ThumbDown, tr(R.string.not_for_me)) { c.library.setDisliked(song, true); toast(tr(R.string.got_it_prism_will_steer_clear)) },
         // Plays as usual, but its plays don't shape recommendations (a song played for someone else).
-        if (song.isEpisode || local) null else {
+        if (song.isEpisode || local || video) null else {
             val out = c.exclusions.isSongExcluded(song.id)
             ActionItem(PrismIcons.Block, if (out) tr(R.string.back_in_my_taste) else tr(R.string.leave_out_of_my_taste)) {
                 c.exclusions.setSong(com.prism.music.data.foryou.Excluded(song.id, "${song.title} · ${song.artistText}", song.thumbnail), !out)
