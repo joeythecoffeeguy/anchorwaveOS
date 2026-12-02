@@ -2962,6 +2962,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
 
     // ------------------------------------------------------------ Session
 
+    private val BROWSERS = setOf(
+        "com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant",
+        "com.android.systemui", "com.android.bluetooth", "android", "com.google.android.autosimulator",
+    )
+
     private inner class LibraryCallback : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             if (isCar(session, controller)) {
@@ -3069,6 +3074,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> =
+            if (!mayBrowse(browser)) Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)) else
             // Android Auto / the system ask for a "recent" root to offer a resume card. The root's hints say how the car shows
             // folders (cover tiles with the grid on) unless a folder says otherwise.
             Futures.immediateFuture(LibraryResult.ofItem(
@@ -3078,6 +3084,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                         .setOffline(params?.isOffline == true).setSuggested(params?.isSuggested == true).build()
                 } ?: params,
             ))
+
+        /** Only the car, Google's Assistant and the system browse the talks; any other app that asks is refused. */
+        private fun mayBrowse(browser: MediaSession.ControllerInfo): Boolean =
+            browser.isTrusted || browser.packageName == packageName || browser.packageName in BROWSERS ||
+                browser.packageName.startsWith("com.google.android.projection.") || browser.packageName.startsWith("com.google.android.car")
 
         override fun onGetChildren(
             session: MediaLibrarySession,

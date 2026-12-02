@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Base64
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.compose.ui.graphics.toArgb
 import com.prism.music.AppContainer
 import com.prism.music.BuildConfig
 import com.prism.music.data.artistSongsOnPhone
@@ -22,6 +23,8 @@ import com.prism.music.data.model.Shelf
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import com.prism.music.data.model.hiRes
+import com.prism.music.data.anchorwave.Topics
+import com.prism.music.data.podcast.song
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -47,6 +50,21 @@ class MediaTree(private val c: AppContainer) {
         const val LIBRARY = "library"
         const val RECENT = "recent"
         const val DOWNLOADS = "downloads"
+        /** Anchorwave's own folders: talks, topics, speakers, podcasts, videos. */
+        const val TALKS = "talks"
+        const val TOPICS = "topics"
+        const val TOPIC = "tp:"
+        const val SPEAKERS = "speakers"
+        const val SPEAKER = "sp:"
+        const val PODCASTS = "podcasts"
+        const val SHOW = "ps:"
+        const val LATEST_EPISODES = "latest-eps"
+        const val VIDEOS = "videos"
+        const val CONTINUE = "continue"
+        const val NEW_HERE = "new-here"
+        const val SHORT = "short"
+        const val LONG = "long"
+        const val ALL_TALKS = "all-talks"
         /** Prism's own mixes (Daily Mixes, the time-of-day mix, Release Radar). */
         const val MADE_FOR_YOU = "foryou"
         const val SHUFFLE = "shuffle:"
@@ -134,89 +152,91 @@ class MediaTree(private val c: AppContainer) {
     /** The root's own hints for the car: lists of songs, folders as cover tiles (when the grid's on). */
     fun rootExtras(): android.os.Bundle? = styled(browsableGrid = true, playableGrid = false)
 
-    fun recentRoot(): MediaItem = folder(RECENT, tr(R.string.recently_played), type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
+    fun recentRoot(): MediaItem = folder(CONTINUE, "Continue listening", type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
+
+    private val talks get() = c.anchorwave
+
+    private fun talkSongs(): List<Song> = talks.songs.value
+
+    private fun downloadedTalks(): List<Song> {
+        val saved = talks.downloads.saved.value
+        val mine = talkSongs().filter { it.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX) in saved }
+        return (mine + c.downloads.completedSongs()).distinctBy { it.id }
+    }
+
+    private fun continueTalks(): List<Song> {
+        val by = talkSongs().associateBy { it.id }
+        val unfinished = c.episodes.inProgress.value.map { it.song.id }
+        return (unfinished + c.library.recent.value.map { it.id }).distinct().mapNotNull { by[it] }.take(40)
+    }
+
+    private fun speakerCounts(): List<Pair<String, Int>> =
+        talkSongs().mapNotNull { it.artists.firstOrNull()?.name?.takeIf { n -> n.isNotBlank() } }.groupingBy { it }.eachCount()
+            .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key to it.value }.take(150)
+
+    private fun talkCount(n: Int) = if (n == 1) "1 talk" else "$n talks"
 
     suspend fun children(parentId: String): List<MediaItem> = when {
-        // Four tabs, as cars show a root's first four folders along the top (Liked songs and Downloads open Library).
+        // Four tabs, as cars show a root's first four folders along the top.
         parentId == ROOT -> listOf(
-            folder(HOME, tr(R.string.home), extras = styled(browsableGrid = true, playableGrid = true)),
-            folder(MADE_FOR_YOU, tr(R.string.made_for_you), type = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, extras = styled(browsableGrid = true, playableGrid = false)),
-            folder(RECENT, tr(R.string.recents), type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
-            folder(LIBRARY, tr(R.string.library), type = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, extras = styled(browsableGrid = true, playableGrid = false)),
+            folder(TALKS, "Talks", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+            folder(TOPICS, "Topics", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, extras = styled(browsableGrid = false, playableGrid = false)),
+            folder(DOWNLOADS, tr(R.string.downloads), type = MediaMetadata.MEDIA_TYPE_PLAYLIST, fallback = "ic_auto_downloads"),
+            folder(PODCASTS, "Podcasts", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
         )
-        // Home: every section's albums, playlists and songs as tiles under its heading (with the grid), like Spotify's
-        // home; without the grid, the sections as folders, as before.
-        parentId == HOME -> {
-            homeShelves = runCatching { c.ytm.fullHome(2) }.getOrDefault(homeShelves)
-            if (!grid) homeShelves.mapIndexed { i, s -> folder("shelf:$i", s.title, s.strapline, s.items.firstOrNull()?.thumbnail) }
-            else homeShelves.withIndex().flatMap { (i, s) ->
-                val group = grouped(s.title)
-                val shelfSongs = s.items.filterIsInstance<SongItem>().map { it.song }
-                if (shelfSongs.isNotEmpty()) folders["shelf:$i"] = s.title to shelfSongs
-                s.items.take(HOME_TILES).mapNotNull { item -> tile(item, group) }
-            }
+        parentId == TALKS -> {
+            val all = talkSongs()
+            folders[ALL_TALKS] = "All talks" to all
+            listOfNotNull(
+                if (all.isEmpty()) null else startItem(SHUFFLE, ALL_TALKS, "Play something for me", talkCount(all.size), "ic_auto_shuffle"),
+                folder(CONTINUE, "Continue listening", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+                folder(LIKED, "Favourite talks", art = c.covers.custom("liked"), type = MediaMetadata.MEDIA_TYPE_PLAYLIST, fallback = "ic_auto_liked"),
+                folder(NEW_HERE, "New here", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+                folder(SPEAKERS, "Speakers", type = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
+                folder(SHORT, "Short talks", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+                folder(LONG, "Long talks", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+                folder(ALL_TALKS, "All talks", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+                folder(VIDEOS, "Videos (audio only)", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+            )
         }
-        parentId.startsWith("shelf:") -> {
-            val shelf = homeShelves.getOrNull(parentId.removePrefix("shelf:").toIntOrNull() ?: -1) ?: return emptyList()
-            val shelfSongs = shelf.items.filterIsInstance<SongItem>().map { it.song }
-            if (shelfSongs.isNotEmpty()) folders[parentId] = shelf.title to shelfSongs
-            shelf.items.mapNotNull { item -> tile(item, null) }
+        parentId == TOPICS -> Topics.withTalks(talks.entries.value).map { (t, n) ->
+            folder(TOPIC + t.id, t.title, talkCount(n), type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
         }
-        parentId == MADE_FOR_YOU -> {
-            // What's kept is listed straight away (the car waits for nothing); anything due is made behind it.
-            c.scope.launch { runCatching { c.forYou.refresh() } }
-            // The season's holiday mixes first, in November and December (1.8.0), each made when it's opened.
-            val holiday = c.seasonal.shown().map { m ->
-                val cover = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.prism.music.ui.screens.HolidayCovers.file(c.app, m) }
-                folder(HOLIDAY + m.id, tr(m.name), tr(m.blurb), cover, MediaMetadata.MEDIA_TYPE_PLAYLIST)
-            }
-            holiday + c.forYou.mixes.filterNotNull().first().filter { it.songs.isNotEmpty() }.map { m ->
-                folder("fy:${m.id}", m.title, m.subtitle, m.covers.firstOrNull(), MediaMetadata.MEDIA_TYPE_PLAYLIST)
-            }
+        parentId.startsWith(TOPIC) -> Topics.find(parentId.removePrefix(TOPIC))?.let { t -> talkList(parentId, t.title, Topics.talksIn(t, talks.entries.value, talkSongs())) } ?: emptyList()
+        parentId == SPEAKERS -> speakerCounts().map { (name, n) -> folder(SPEAKER + name, name, talkCount(n), type = MediaMetadata.MEDIA_TYPE_ARTIST) }
+        parentId.startsWith(SPEAKER) -> parentId.removePrefix(SPEAKER).let { name ->
+            talkList(parentId, name, talkSongs().filter { it.artists.firstOrNull()?.name == name })
         }
-        parentId.startsWith("fy:") -> c.forYou.mix(parentId.removePrefix("fy:"))?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
-        parentId.startsWith(HOLIDAY) -> c.seasonal.mix(parentId.removePrefix(HOLIDAY))?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
-        parentId == LIKED -> songList(parentId, tr(R.string.liked_songs), c.library.likedShown.value)
-        parentId == RECENT -> songList(parentId, tr(R.string.recently_played), c.library.recent.value)
-        parentId == DOWNLOADS -> songList(parentId, tr(R.string.downloads), c.downloads.completedSongs())
-        parentId == LIBRARY -> {
-            var playlists = c.library.playlists.value
-            if (playlists.isEmpty() && c.settings.current.isLoggedIn) playlists = runCatching { c.ytm.libraryPlaylists() }.getOrDefault(emptyList())
-            libraryTop() + libraryLists(playlists).map { (folderId, it) ->
-                folder(folderId, it.title, it.subtitle, c.covers.art(it), MediaMetadata.MEDIA_TYPE_PLAYLIST)
-            }
+        parentId == CONTINUE || parentId == RECENT -> talkList(parentId, "Continue listening", continueTalks(), shuffle = false)
+        parentId == LIKED -> talkList(parentId, "Favourite talks", c.library.likedShown.value.filter { com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(it.id) })
+        parentId == NEW_HERE -> talkList(parentId, "New here", Topics.find("start")?.let { Topics.talksIn(it, talks.entries.value, talkSongs()) }.orEmpty(), shuffle = false)
+        parentId == SHORT -> talkList(parentId, "Short talks", talkSongs().filter { it.durationSec in 600..2100 }.shuffled(java.util.Random(7)).take(60))
+        parentId == LONG -> talkList(parentId, "Long talks", talkSongs().filter { it.durationSec > 3000 }.shuffled(java.util.Random(11)).take(60))
+        parentId == ALL_TALKS -> talkList(parentId, "All talks", talkSongs(), shuffle = false)
+        parentId == DOWNLOADS -> talkList(parentId, tr(R.string.downloads), downloadedTalks())
+        parentId == VIDEOS -> talkList(parentId, "Videos (audio only)", c.videos.items.value.map { it.song() }, shuffle = false)
+        parentId == PODCASTS -> {
+            val shows = c.rssPodcasts.shows.value
+            listOfNotNull(
+                if (shows.isEmpty()) null else folder(LATEST_EPISODES, "Latest episodes", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+            ) + shows.map { sh -> folder(SHOW + sh.id, sh.title, sh.author, sh.image, MediaMetadata.MEDIA_TYPE_PODCAST) }
         }
-        // The app's Library's Albums and Artists (Reddit 1.8.8: "my library isn't showing up on Android Auto").
-        parentId == ALBUMS -> libraryAlbums().map { folder("al:${it.id}", it.title, it.subtitle, c.covers.art(it), MediaMetadata.MEDIA_TYPE_ALBUM) }
-        parentId == ARTISTS -> libraryArtists().map { a ->
-            val art = c.covers.custom(c.covers.artistKey(a.id)) ?: a.thumbnail ?: c.library.artistThumbs.value[a.id]
-            folder("ar:${a.id}", a.title, a.subtitle, art, MediaMetadata.MEDIA_TYPE_ARTIST)
+        parentId == LATEST_EPISODES -> {
+            val eps = c.rssPodcasts.shows.value.flatMap { sh -> sh.episodes.take(3).map { it to sh } }
+                .sortedByDescending { it.first.publishedAt ?: 0L }.take(30).map { (e, sh) -> e.song(sh) }
+            talkList(parentId, "Latest episodes", eps, shuffle = false)
         }
-        parentId == RECENT_SEARCHES -> recentSearches().map { q ->
-            folder(SEARCHED + q, q, art = null, type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, fallback = "ic_auto_search")
-        }
-        // A recent search, run again as the car's own search runs.
-        parentId.startsWith(SEARCHED) -> searchItems(parentId.removePrefix(SEARCHED))
-        parentId.startsWith(PRISM_LIST) -> c.prismLibrary.list(parentId.removePrefix(PRISM_LIST))?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
-        parentId.startsWith("pl:") -> runCatching { c.ytm.playlistAll(parentId.removePrefix("pl:"), 200) }.getOrNull()
-            ?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
-        parentId.startsWith("al:") -> runCatching { c.ytm.album(parentId.removePrefix("al:")) }.getOrNull()
-            ?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
-        parentId.startsWith("mix:") -> runCatching {
-            // "mix:playlistId|seedVideoId|params" (stations need their seed song and params to start).
-            val parts = parentId.removePrefix("mix:").split('|')
-            c.radio(parts.getOrNull(1)?.ifBlank { null }, parts[0], parts.getOrNull(2)?.ifBlank { null }, keepFirst = true)
-        }.getOrNull()
-            ?.let { r -> songList(parentId, tr(R.string.mix_2), r.songs) } ?: emptyList()
-        // Without a network, the songs of the artist's kept page and on the phone, those that play (1.8.2).
-        parentId.startsWith("ar:") -> runCatching { c.openArtist(parentId.removePrefix("ar:")) }.getOrNull()
-            ?.let { o ->
-                val listed = o.page.shelves.flatMap { s -> s.items.filterIsInstance<SongItem>().map { it.song } }
-                val songs = if (!o.kept) listed else c.artistSongsOnPhone(o.page.id, o.page.name) + listed
-                songList(parentId, o.page.name, songs.distinctBy { it.id }.filter { !o.kept || c.availableOffline(it.id) })
-            }
-            ?: emptyList()
+        parentId.startsWith(SHOW) -> c.rssPodcasts.show(parentId.removePrefix(SHOW))?.let { sh ->
+            talkList(parentId, sh.title, sh.episodes.take(100).map { it.song(sh) }, shuffle = false)
+        } ?: emptyList()
         else -> emptyList()
+    }
+
+    /** A list of talks, episodes or videos for the car: an optional "Play something for me" row, then the rows. */
+    private fun talkList(id: String, title: String, list: List<Song>, shuffle: Boolean = true): List<MediaItem> {
+        folders[id] = title to list
+        val top = if (shuffle && list.size > 1) listOf(startItem(SHUFFLE, id, "Play something for me", talkCount(list.size), "ic_auto_shuffle")) else emptyList()
+        return top + list.map(::playable)
     }
 
     /** One of Home's items for the car: a song to play, or an album, playlist or artist to open; [extras] its heading. */
@@ -274,6 +294,9 @@ class MediaTree(private val c: AppContainer) {
         ALBUMS -> libraryAlbums().size
         ARTISTS -> libraryArtists().size
         LIKED -> c.library.likedShown.value.size.let { if (it > 1) it + 2 else it }
+        TALKS -> 9
+        DOWNLOADS -> downloadedTalks().size
+        PODCASTS -> c.rssPodcasts.shows.value.size + 1
         else -> 0
     }
 
@@ -294,6 +317,9 @@ class MediaTree(private val c: AppContainer) {
             combine(c.library.albums, c.prismLibrary.albums) { a, b -> a to b }.changes(ALBUMS),
             combine(c.library.artists, c.artistPrefs.favorites) { a, b -> a to b }.changes(ARTISTS),
             c.library.likedShown.changes(LIKED),
+            talks.songs.changes(TALKS),
+            talks.downloads.saved.changes(DOWNLOADS),
+            c.rssPodcasts.shows.changes(PODCASTS),
         )
     }
 
@@ -350,28 +376,20 @@ class MediaTree(private val c: AppContainer) {
         return items
     }
 
-    /** The items, and whether Prism Music's own search answered (else they're only the listener's own). */
+    /** The items, and whether the search finished: talks, speakers, podcast episodes and videos on this phone. */
     private suspend fun buildSearch(query: String): Pair<List<MediaItem>, Boolean> {
         if (query.isEmpty()) return emptyList<MediaItem>() to true
-        val yours = grouped(tr(R.string.your_music))
-        val lists = ownPlaylists().filter { VoiceSearch.names(it.title, query) > 0 }.take(SEARCH_EACH)
-            .map { folder(it.folderId, it.title, it.subtitle, it.art, MediaMetadata.MEDIA_TYPE_PLAYLIST, yours) }
-        val liked = c.library.likedShown.value.filter { VoiceSearch.names("${it.title} ${it.artistText}", query) >= 2 }
-            .take(SEARCH_EACH).map { playable(it, yours) }
-        val taste = runCatching { c.taste.searchTaste() }.getOrDefault(com.prism.music.data.innertube.SearchRank.Taste.NONE)
-        val found = runCatching { c.ytm.searchTop(query, taste) }.getOrNull()
-        val top = found?.top?.let { tile(it, grouped(tr(R.string.top_results))) }
-        val sections = found?.sections.orEmpty().filter { (f, _) -> f in SEARCH_KINDS }.flatMap { (f, items) ->
-            val heading = grouped(f.label)
-            items.asSequence().filter { it.id != found?.top?.id && (it as? SongItem)?.song?.isLive != true }
-                .mapNotNull { tile(it, heading) }.take(SEARCH_EACH).toList()
-        }
-        // A song's folder, so tapping one plays the songs found from there on (as a tapped song in a list does).
-        val foundSongs = (listOfNotNull((found?.top as? SongItem)?.song) +
-            found?.sections.orEmpty().firstOrNull { it.first == SearchFilter.SONGS }?.second.orEmpty().filterIsInstance<SongItem>().map { it.song })
-            .distinctBy { it.id }
-        if (foundSongs.isNotEmpty()) folders[SEARCH] = query to foundSongs
-        return (lists + liked + listOfNotNull(top) + sections).distinctBy { it.mediaId } to (found != null)
+        val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        fun hit(text: String) = text.lowercase().let { t -> words.all { it in t } }
+        val foundTalks = talkSongs().filter { hit(it.title + " " + it.artistText) }.take(SEARCH_EACH * 2)
+        val speakers = speakerCounts().filter { hit(it.first) }.take(SEARCH_EACH)
+        val episodes = c.rssPodcasts.shows.value.flatMap { sh -> sh.episodes.take(60).map { it.song(sh) } }.filter { hit(it.title + " " + it.artistText) }.take(SEARCH_EACH)
+        val videos = c.videos.items.value.map { it.song() }.filter { hit(it.title + " " + it.artistText) }.take(SEARCH_EACH)
+        val items = speakers.map { (n, k) -> folder(SPEAKER + n, n, talkCount(k), type = MediaMetadata.MEDIA_TYPE_ARTIST, extras = grouped("Speakers")) } +
+            foundTalks.map { playable(it, grouped("Talks")) } + episodes.map { playable(it, grouped("Podcast episodes")) } + videos.map { playable(it, grouped("Videos")) }
+        val playableFound = (foundTalks + episodes + videos).distinctBy { it.id }
+        if (playableFound.isNotEmpty()) folders[SEARCH] = query to playableFound
+        return items.distinctBy { it.mediaId } to true
     }
 
     /** A playlist of the listener's own, for the car: Prism's, then their YouTube library's. */
@@ -393,81 +411,32 @@ class MediaTree(private val c: AppContainer) {
      */
     suspend fun voice(request: VoiceRequest): VoicePick? = when (request) {
         VoiceRequest.Resume -> null
-        is VoiceRequest.Liked -> c.library.likedShown.value.takeIf { it.isNotEmpty() }?.let { VoicePick(tr(R.string.liked_songs), it) }
-        is VoiceRequest.Downloads -> c.downloads.completedSongs().takeIf { it.isNotEmpty() }?.let { VoicePick(tr(R.string.downloads), it) }
-        is VoiceRequest.Playlist -> ownPlaylist(request.name, exact = false) ?: foundPlaylist(request.name)
-        is VoiceRequest.Artist -> artistPick(request.name) ?: songPick(request.name)
-        is VoiceRequest.Album -> albumPick(request.title, request.artist) ?: songPick(listOfNotNull(request.title, request.artist).joinToString(" "))
-        is VoiceRequest.Song -> songPick(request.text)
-        // A playlist of the listener's own named exactly so comes before anything YouTube has under that name.
-        is VoiceRequest.Top -> ownPlaylist(request.text, exact = true) ?: topPick(request.text)
+        is VoiceRequest.Liked -> c.library.likedShown.value.filter { com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(it.id) }.takeIf { it.isNotEmpty() }?.let { VoicePick("Favourite talks", it) }
+        is VoiceRequest.Downloads -> downloadedTalks().takeIf { it.isNotEmpty() }?.let { VoicePick(tr(R.string.downloads), it) }
+        is VoiceRequest.Playlist -> localPick(request.name)
+        is VoiceRequest.Artist -> localPick(request.name)
+        is VoiceRequest.Album -> localPick(listOfNotNull(request.title, request.artist).joinToString(" "))
+        is VoiceRequest.Song -> localPick(request.text)
+        is VoiceRequest.Top -> localPick(request.text)
     }
 
-    private suspend fun ownPlaylist(name: String, exact: Boolean): VoicePick? {
-        val best = ownPlaylists().map { it to VoiceSearch.names(it.title, name) }.filter { (_, s) -> if (exact) s >= 3 else s > 0 }
-            .maxByOrNull { it.second }?.first ?: return null
-        children(best.folderId)
-        return folders[best.folderId]?.takeIf { it.second.isNotEmpty() }?.let { (title, list) -> VoicePick(title, list) }
-    }
-
-    private suspend fun foundPlaylist(name: String): VoicePick? {
-        val item = listOf(SearchFilter.FEATURED_PLAYLISTS, SearchFilter.PLAYLISTS).firstNotNullOfOrNull { f ->
-            c.ytm.search(name, f).items.filterIsInstance<PlaylistItem>().firstOrNull()
-        } ?: return null
-        return listPick(item)
-    }
-
-    private suspend fun artistPick(name: String): VoicePick? {
-        val artists = c.ytm.search(name, SearchFilter.ARTISTS).items.filterIsInstance<ArtistItem>()
-        val artist = artists.firstOrNull { VoiceSearch.names(it.title, name) >= 3 } ?: artists.firstOrNull() ?: return null
-        val page = runCatching { c.ytm.artist(artist.id) }.getOrNull() ?: return null
-        val list = page.shelves.flatMap { s -> s.items.filterIsInstance<SongItem>().map { it.song } }.filter { !it.isVideo }.distinctBy { it.id }
-        return list.takeIf { it.isNotEmpty() }?.let { VoicePick(page.name, it) }
-    }
-
-    private suspend fun albumPick(title: String, artist: String?): VoicePick? {
-        val albums = c.ytm.search(listOfNotNull(title, artist).joinToString(" "), SearchFilter.ALBUMS).items.filterIsInstance<AlbumItem>()
-        val album = albums.firstOrNull { VoiceSearch.names(it.title, title) >= 3 } ?: albums.firstOrNull() ?: return null
-        val page = runCatching { c.ytm.album(album.id) }.getOrNull() ?: return null
-        return page.songs.takeIf { it.isNotEmpty() }?.let { VoicePick(page.title, it) }
-    }
-
-    /** The best song for [text] (the listener's own taste first, as in Search), and a radio after it. */
-    private suspend fun songPick(text: String): VoicePick? {
-        val found = c.ytm.search(text, SearchFilter.SONGS).items.filterIsInstance<SongItem>()
-        val taste = runCatching { c.taste.searchTaste() }.getOrDefault(com.prism.music.data.innertube.SearchRank.Taste.NONE)
-        val best = found.withIndex().maxByOrNull { (i, item) -> com.prism.music.data.innertube.SearchRank.score(text, item, i, taste) }?.value?.song
-            ?: return null
-        songs[best.id] = best
-        return VoicePick(tr(R.string.autoplay), listOf(best), radio = true)
-    }
-
-    /** Whatever Search's Top result is for [text], played as tapping it would. */
-    private suspend fun topPick(text: String): VoicePick? {
-        val taste = runCatching { c.taste.searchTaste() }.getOrDefault(com.prism.music.data.innertube.SearchRank.Taste.NONE)
-        val found = c.ytm.searchTop(text, taste)
-        val candidates = listOfNotNull(found.top) + found.sections.firstOrNull { it.first == SearchFilter.SONGS }?.second.orEmpty()
-        for (item in candidates) {
-            val pick = when (item) {
-                is SongItem -> if (item.song.isLive || item.song.isEpisode) null else {
-                    songs[item.song.id] = item.song
-                    VoicePick(tr(R.string.autoplay), listOf(item.song), radio = true)
-                }
-                is AlbumItem -> runCatching { c.ytm.album(item.id) }.getOrNull()?.takeIf { it.songs.isNotEmpty() }?.let { VoicePick(it.title, it.songs) }
-                is ArtistItem -> artistPick(item.title)
-                is PlaylistItem -> listPick(item)
-                else -> null
-            }
-            if (pick != null) return pick
+    /** What a spoken request names, from what's on this phone: a topic, a speaker, a podcast, or the talks whose title has the words. */
+    private fun localPick(text: String): VoicePick? {
+        val said = text.trim().lowercase()
+        if (said.isEmpty()) return null
+        val all = talkSongs()
+        Topics.all.firstOrNull { said in it.title.lowercase() || it.title.lowercase() in said }?.let { t ->
+            Topics.talksIn(t, talks.entries.value, all).takeIf { it.isNotEmpty() }?.let { return VoicePick(t.title, it) }
         }
-        return null
-    }
-
-    /** A playlist's songs, or a mix's / station's radio. */
-    private suspend fun listPick(item: PlaylistItem): VoicePick? {
-        val id = mixOrPlaylistId(item)
-        children(id)
-        return folders[id]?.takeIf { it.second.isNotEmpty() }?.let { (title, list) -> VoicePick(item.title.ifBlank { title }, list) }
+        speakerCounts().map { it.first }.firstOrNull { said in it.lowercase() || it.lowercase() in said }?.let { n ->
+            all.filter { it.artists.firstOrNull()?.name == n }.takeIf { it.isNotEmpty() }?.let { return VoicePick(n, it) }
+        }
+        c.rssPodcasts.shows.value.firstOrNull { said in it.title.lowercase() || it.title.lowercase() in said }?.let { sh ->
+            sh.episodes.take(50).map { it.song(sh) }.takeIf { it.isNotEmpty() }?.let { return VoicePick(sh.title, it) }
+        }
+        val words = said.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return all.filter { s -> (s.title + " " + s.artistText).lowercase().let { t -> words.all { it in t } } }.take(25)
+            .takeIf { it.isNotEmpty() }?.let { VoicePick(text, it) }
     }
 
     suspend fun item(mediaId: String): MediaItem? = song(mediaId)?.let(::playable)
@@ -527,6 +496,8 @@ class ArtworkProvider : ContentProvider() {
 
     private fun picture(ctx: android.content.Context, url: String): ParcelFileDescriptor? {
         if (url.startsWith(RES)) return tile(ctx, url.removePrefix(RES))
+        // A talk's cover: the coloured tile with the speaker's initials, drawn here.
+        if (url.startsWith(com.prism.music.data.anchorwave.AnchorwaveTalks.TILE_PREFIX)) return talkTile(ctx, url)
         // A playlist picture the listener chose, kept in the app's own covers folder.
         if (url.startsWith("file:")) {
             val file = File(Uri.parse(url).path ?: return null)
@@ -558,6 +529,22 @@ class ArtworkProvider : ContentProvider() {
                     if (r.isSuccessful) r.body.bytes() else null
                 }
         }
+    }
+
+    private fun talkTile(ctx: android.content.Context, url: String): ParcelFileDescriptor? = cached(ctx, "$url@talk1") {
+        val parts = url.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.TILE_PREFIX).split("/")
+        val pair = com.prism.music.ui.components.TALK_TILES[(parts.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, com.prism.music.ui.components.TALK_TILES.lastIndex)]
+        val px = TILE_PX
+        val bitmap = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(0f, 0f, px.toFloat(), px.toFloat(), pair.first.toArgb(), pair.second.toArgb(), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, px.toFloat(), px.toFloat(), paint)
+        val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE; textSize = px * 0.34f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER
+        }
+        canvas.drawText(parts.firstOrNull().orEmpty(), px / 2f, px / 2f - (text.ascent() + text.descent()) / 2f, text)
+        java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
     /** One of Prism's own `ic_auto_` tiles, drawn once per version of the app. */

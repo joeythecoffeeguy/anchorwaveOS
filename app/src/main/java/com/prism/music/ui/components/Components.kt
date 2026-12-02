@@ -98,7 +98,7 @@ import androidx.compose.foundation.border
 import kotlinx.coroutines.launch
 
 /** The six tile colours of Anchorwave's talks (from, to). */
-private val TALK_TILES = listOf(
+internal val TALK_TILES = listOf(
     Color(0xFF7C5CE0) to Color(0xFF5236B0), Color(0xFFF2B25C) to Color(0xFFD9822B), Color(0xFF5C8DE8) to Color(0xFF3566C8),
     Color(0xFF3CC4AD) to Color(0xFF139384), Color(0xFFE8736C) to Color(0xFFB8404A), Color(0xFF8E6CF0) to Color(0xFF3566C8),
 )
