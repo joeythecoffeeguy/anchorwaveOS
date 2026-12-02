@@ -99,7 +99,7 @@ class MeetingsRepo(private val context: Context, private val http: OkHttpClient,
     /** Phone meetings plus the group's own, as reminders see them. */
     fun reminderList(): List<PhoneMeeting> {
         val g = _group.value
-        val mine = g?.meetings?.map { PhoneMeeting("grp:" + it.id, it.time, g.tz, listOf(it.day), it.title, "other", it.men, "", "", it.note, null) }.orEmpty()
+        val mine = g?.meetings?.map { PhoneMeeting("grp:" + it.id, it.time, g.tz, listOf(it.day), it.title, "other", it.men, it.women, "", "", it.note, null) }.orEmpty()
         return _meetings.value + mine
     }
 
