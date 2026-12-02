@@ -1139,7 +1139,7 @@ private fun PlayerButtonGlyph(
             val ready by c.anchorwave.ready.collectAsState()
             androidx.compose.runtime.LaunchedEffect(s.id) { if (com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(s.id)) c.anchorwave.refreshReady() }
             val has = com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(s.id) && s.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX) in ready
-            BottomGlyph(if (b == PlayerButton.TRANSCRIPT) PrismIcons.Lyrics else PrismIcons.Info, if (b == PlayerButton.TRANSCRIPT) "Transcript" else "Summary", false, { onButton(b) }, width, enabled = has)
+            BottomGlyph(if (b == PlayerButton.TRANSCRIPT) PrismIcons.Lyrics else PrismIcons.Info, if (b == PlayerButton.TRANSCRIPT) "Transcript" else "Summary", false, { onButton(b) }, width, enabled = com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(s.id), dimmed = !has)
         }
     }
 }
@@ -1229,7 +1229,7 @@ private fun PillSegment(
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = Color.White.copy(alpha = when { !enabled -> 0.25f; highlighted -> 1f; else -> 0.7f })
+        val tint = Color.White.copy(alpha = when { !enabled -> 0.25f; dimmed -> 0.4f; highlighted -> 1f; else -> 0.7f })
         Crossfade(Triple(icon, label, loading), animationSpec = tween(200), label = "segment") { (ic, lb, busy) ->
             if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 1.5.dp, modifier = Modifier.size(20.dp))
             else if (ic != null) Icon(ic, description, tint = tint, modifier = Modifier.size(24.dp))
@@ -1240,7 +1240,7 @@ private fun PillSegment(
 }
 
 @Composable
-private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boolean, onClick: () -> Unit, width: Dp = 56.dp, enabled: Boolean = true, modifier: Modifier = Modifier) {
+private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boolean, onClick: () -> Unit, width: Dp = 56.dp, enabled: Boolean = true, modifier: Modifier = Modifier, dimmed: Boolean = false) {
     val haptics = rememberHaptics()
     Box(
         modifier.size(width = width, height = BOTTOM_ACTION_SIZE).clip(CircleShape)

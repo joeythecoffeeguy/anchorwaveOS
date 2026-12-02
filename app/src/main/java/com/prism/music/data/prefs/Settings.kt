@@ -2351,7 +2351,7 @@ class SettingsRepository(
         val vinylTonearm = booleanPreferencesKey("vinyl_tonearm")
         val vinylTonearmStyle = stringPreferencesKey("vinyl_tonearm_style")
         val playerDeck = stringPreferencesKey("player_deck")
-        val playerButtons = stringPreferencesKey("player_buttons")
+        val playerButtons = stringPreferencesKey("player_buttons_aw")
         val sessionButtons = stringPreferencesKey("session_buttons")
         val scrubberColor = stringPreferencesKey("scrubber_color")
         val playerTitleAlign = stringPreferencesKey("player_title_align")

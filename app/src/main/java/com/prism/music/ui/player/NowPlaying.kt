@@ -798,8 +798,12 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             com.prism.music.data.prefs.PlayerButton.ADD_TO_PLAYLIST -> showPlaylists = true
             com.prism.music.data.prefs.PlayerButton.SHARE -> showShare = true
             com.prism.music.data.prefs.PlayerButton.SPEED -> showSpeed = true
-            com.prism.music.data.prefs.PlayerButton.SUMMARY -> showSummary = true
-            com.prism.music.data.prefs.PlayerButton.TRANSCRIPT -> { onCollapse(); nav.go("aw-transcript/" + song.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX)) }
+            com.prism.music.data.prefs.PlayerButton.SUMMARY, com.prism.music.data.prefs.PlayerButton.TRANSCRIPT -> {
+                val driveId = song.id.removePrefix(com.prism.music.data.anchorwave.AnchorwaveTalks.PREFIX)
+                if (driveId !in c.anchorwave.ready.value) android.widget.Toast.makeText(c.app, "No transcript or summary for this talk yet. They are made a few talks each day.", android.widget.Toast.LENGTH_LONG).show()
+                else if (b == com.prism.music.data.prefs.PlayerButton.SUMMARY) showSummary = true
+                else { onCollapse(); nav.go("aw-transcript/$driveId") }
+            }
             // Sing on (with the lyrics opening) or off; the download sheet the first time.
             com.prism.music.data.prefs.PlayerButton.SING -> {
                 if (c.sing.engineReady() && !c.sing.on.value) openLyrics()
