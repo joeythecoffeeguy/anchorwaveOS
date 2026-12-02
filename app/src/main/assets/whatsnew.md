@@ -1,4 +1,5 @@
 # What's new
+- Talks now show their coloured cover on the lock screen, in the notification and in the car. The status-bar icon is now an anchor. The microphone, file-reading and Wi-Fi-discovery permissions are gone, and the sleep timer says "End of talk"
 - Podcasts are sorted: Shows, Fellowship (AA, NA, SA, Al-Anon, Recovery in general; move any show to another), Topics (steps, stories, sobriety and more, from episode titles) and Hosts. Each show shows its fellowship
 - Add a podcast: paste a Spotify, YouTube, YouTube Music or Apple Podcasts link, a feed address, or type a show's name, and Anchorwave finds its public feed and adds it. No sign-in. It replaces the old Accounts page (YouTube Music, Spotify, Discord, Last.fm), and the Podcasts page's Add button opens it
 - Settings: a new "More settings" row at the bottom opens the full list of settings pages, with search (Looks, Player, Home and Library, Car and more). Nothing above it changed

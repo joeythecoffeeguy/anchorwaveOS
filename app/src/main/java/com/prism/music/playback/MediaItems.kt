@@ -41,7 +41,7 @@ fun Song.toMediaItem(videoId: String? = null): MediaItem {
                 // The cover picked for the song or its album (#305), or a file's own (#350), through the artwork provider:
                 // a car or a watch can't open Prism's files, nor Android's album art without its own permission.
                 .setArtworkUri(com.prism.music.data.PlaylistCovers.artOf(this@toMediaItem).let { art ->
-                    if (art != null && (art.startsWith("file:") || art.startsWith(ArtworkProvider.LOCAL_ALBUM_ART))) ArtworkProvider.contentUri(art)
+                    if (art != null && (art.startsWith("file:") || art.startsWith(ArtworkProvider.LOCAL_ALBUM_ART) || art.startsWith(com.prism.music.data.anchorwave.AnchorwaveTalks.TILE_PREFIX))) ArtworkProvider.contentUri(art)
                     else hiRes(art, 544)?.let(Uri::parse)
                 })
                 .setIsPlayable(true)

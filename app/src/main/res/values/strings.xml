@@ -2734,7 +2734,7 @@
     <string name="sleep_timer">Sleep timer</string>
     <string name="stops_when_this_song_ends">Stops when this song ends</string>
     <string name="stops_in_min">Stops in %1$s min</string>
-    <string name="end_of_song">End of song</string>
+    <string name="end_of_song">End of talk</string>
     <string name="close">Close</string>
     <string name="voice_none">Voice none</string>
     <string name="voice">Voice %1$s%%</string>
