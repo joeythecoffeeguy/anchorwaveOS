@@ -20,7 +20,10 @@ import java.util.concurrent.TimeUnit
  * link's own site for the show's name (Spotify's and YouTube's public "oEmbed" pages, which send only the link).
  */
 object PodcastFinder {
-    data class Found(val title: String, val author: String?, val feedUrl: String, val image: String?)
+    data class Found(val title: String, val author: String?, val feedUrl: String, val image: String?, val genre: String? = null, val episodes: Int? = null, val latest: String? = null)
+
+    /** A show's own words and its newest episodes, read from its feed without adding it. */
+    data class Preview(val description: String, val episodes: List<Pair<String, String>>)
 
     sealed interface Result {
         data class Shows(val list: List<Found>) : Result
@@ -95,8 +98,30 @@ object PodcastFinder {
                 o["artistName"]?.jsonPrimitive?.contentOrNull,
                 feed,
                 (o["artworkUrl600"] ?: o["artworkUrl100"])?.jsonPrimitive?.contentOrNull,
+                o["primaryGenreName"]?.jsonPrimitive?.contentOrNull,
+                o["trackCount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
+                o["releaseDate"]?.jsonPrimitive?.contentOrNull?.take(10),
             )
         }.distinctBy { it.feedUrl }
+    }
+
+    private fun clean(text: String) = text.replace(Regex("<!\\[CDATA\\[|\\]\\]>"), "").replace(Regex("<[^>]+>"), " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace(Regex("\\s+"), " ").trim()
+
+    /** What a show says about itself and its newest episodes, so you can look before adding it. Null when its feed can't be read. */
+    suspend fun preview(feedUrl: String): Preview? = withContext(Dispatchers.IO) {
+        runCatching {
+            val xml = get(feedUrl.replace(Regex("^http://", RegexOption.IGNORE_CASE), "https://")) ?: return@runCatching null
+            val firstItem = Regex("<item[\\s>]").find(xml)?.range?.first ?: xml.length
+            val channel = xml.substring(0, firstItem)
+            val description = Regex("<description[^>]*>([\\s\\S]*?)</description>").find(channel)?.groupValues?.get(1)
+                ?: Regex("<itunes:summary[^>]*>([\\s\\S]*?)</itunes:summary>").find(channel)?.groupValues?.get(1) ?: ""
+            val items = Regex("<item[\\s>][\\s\\S]*?</item>").findAll(xml).take(8).map { m ->
+                val t = Regex("<title[^>]*>([\\s\\S]*?)</title>").find(m.value)?.groupValues?.get(1)?.let(::clean).orEmpty()
+                val d = Regex("<pubDate[^>]*>([\\s\\S]*?)</pubDate>").find(m.value)?.groupValues?.get(1)?.let(::clean)?.take(16).orEmpty()
+                t to d
+            }.filter { it.first.isNotBlank() }.toList()
+            Preview(clean(description).take(700), items)
+        }.getOrNull()
     }
 
     private fun get(address: String): String? =

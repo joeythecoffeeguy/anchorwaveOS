@@ -61,6 +61,7 @@ fun AnchorwaveAddPodcastPage(bottomPadding: Dp) {
     var shows by remember { mutableStateOf<List<PodcastFinder.Found>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf<String?>(null) }
+    var detail by remember { mutableStateOf<PodcastFinder.Found?>(null) }
     val mine by produceShows().collectAsState()
 
     fun key(url: String) = url.lowercase().removePrefix("https://").removePrefix("http://").trimEnd('/')
@@ -125,7 +126,7 @@ fun AnchorwaveAddPodcastPage(bottomPadding: Dp) {
         shows.forEach { f ->
             val added = has(f.feedUrl)
             Row(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
+                Modifier.fillMaxWidth().clickable { detail = f }.padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Artwork(f.image, Modifier.size(56.dp), placeholderIcon = PrismIcons.Podcasts)
@@ -133,6 +134,7 @@ fun AnchorwaveAddPodcastPage(bottomPadding: Dp) {
                 Column(Modifier.weight(1f)) {
                     Text(f.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                     f.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text("Tap for details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
                 Spacer(Modifier.width(8.dp))
                 FilledTonalButton(onClick = { add(f.feedUrl) }, enabled = !added && adding == null) {
@@ -146,6 +148,53 @@ fun AnchorwaveAddPodcastPage(bottomPadding: Dp) {
             modifier = Modifier.padding(top = 24.dp, start = 4.dp),
         )
         Spacer(Modifier.padding(bottom = bottomPadding + 16.dp))
+    }
+    detail?.let { f -> PodcastDetailSheet(f, added = has(f.feedUrl), busy = adding != null, onAdd = { add(f.feedUrl) }, onDismiss = { detail = null }) }
+}
+
+/** Look at a show before adding it: its cover, its own description, how many episodes and the newest few. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PodcastDetailSheet(f: PodcastFinder.Found, added: Boolean, busy: Boolean, onAdd: () -> Unit, onDismiss: () -> Unit) {
+    var preview by remember(f.feedUrl) { mutableStateOf<PodcastFinder.Preview?>(null) }
+    var failed by remember(f.feedUrl) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(f.feedUrl) {
+        val p = PodcastFinder.preview(f.feedUrl)
+        preview = p
+        failed = p == null
+    }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Artwork(f.image, Modifier.size(84.dp), placeholderIcon = PrismIcons.Podcasts)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(f.title, style = MaterialTheme.typography.titleLarge)
+                    f.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+            val facts = listOfNotNull(f.genre, f.episodes?.let { "$it episodes" }, f.latest?.let { "latest $it" }).joinToString(" · ")
+            if (facts.isNotEmpty()) Text(facts, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            FilledTonalButton(onClick = onAdd, enabled = !added && !busy, modifier = Modifier.fillMaxWidth()) { Text(if (added) "Added" else "Add this podcast") }
+            val p = preview
+            when {
+                p != null -> {
+                    if (p.description.isNotBlank()) Text(p.description, style = MaterialTheme.typography.bodyMedium)
+                    if (p.episodes.isNotEmpty()) {
+                        Text("Newest episodes", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+                        p.episodes.forEach { (title, date) ->
+                            Column(Modifier.padding(vertical = 4.dp)) {
+                                Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (date.isNotBlank()) Text(date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                failed -> Text("Couldn't read this show's feed to preview it. You can still add it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> Text("Reading the show\u2026", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(f.feedUrl, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
