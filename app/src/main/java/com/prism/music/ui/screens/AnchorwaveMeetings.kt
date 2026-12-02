@@ -143,6 +143,7 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
             when (filter) {
                 "Today" -> it.start.toLocalDate() == today
                 "Men’s" -> it.meeting.men
+                "Women’s" -> it.meeting.women
                 "Study" -> it.meeting.kind == "study"
                 else -> true
             }
@@ -166,10 +167,20 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
         }
         if (tab == "My group") { GroupTab(bottomPadding); return@Column }
         Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("All", "Today", "Men’s", "Study").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
+            listOf("All", "Today", "Men’s", "Women’s", "Study").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding + 16.dp)) {
             item(key = "meetingroom") { MeetingRoomCard() }
+            if (filter == "Women’s" && shown.isEmpty()) item(key = "women-note") {
+                androidx.compose.material3.Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("No women’s phone meetings listed yet", style = MaterialTheme.typography.titleMedium)
+                        Text("Women’s meetings do exist in SA. SA’s women’s contact line can connect you with one and with other women in the fellowship.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        androidx.compose.material3.Button(onClick = { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:18664248777"))) }, modifier = Modifier.fillMaxWidth()) { Text("Call 1-866-424-8777") }
+                        androidx.compose.material3.TextButton(onClick = { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.sa.org/women/"))) }, modifier = Modifier.fillMaxWidth()) { Text("Open SA’s page for women") }
+                    }
+                }
+            }
             var last: LocalDate? = null
             shown.forEach { occ ->
                 val day = occ.start.toLocalDate()
@@ -182,7 +193,7 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
                         }
                         Column(Modifier.weight(1f)) {
                             Text(occ.meeting.title, style = MaterialTheme.typography.bodyLarge)
-                            Text(daysText(occ.meeting.days) + (if (occ.meeting.men) " · men" else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(daysText(occ.meeting.days) + (if (occ.meeting.men) " · men" else "") + (if (occ.meeting.women) " · women" else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { toggle(occ.meeting) }) {
                             androidx.compose.material3.Icon(BELL, if (occ.meeting.id in picked) "Remove reminder" else "Remind me", tint = if (occ.meeting.id in picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

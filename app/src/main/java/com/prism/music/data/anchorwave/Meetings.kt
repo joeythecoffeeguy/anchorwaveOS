@@ -30,6 +30,8 @@ data class PhoneMeeting(
     val title: String,
     val kind: String = "other",
     val men: Boolean = false,
+    /** Marked for women only (none in the bundled list yet; corrections from anchorwave.app can add them). */
+    val women: Boolean = false,
     val number: String,
     val pin: String = "",
     val note: String = "",
