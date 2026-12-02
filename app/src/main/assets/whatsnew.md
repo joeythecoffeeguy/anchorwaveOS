@@ -1,4 +1,5 @@
 # What's new
+- Add a podcast has a new switch, off by default: "Let AI tag shows I add". When on, only the show's feed address goes to anchorwave.app so its episodes get the same tags as the built-in shows
 - Tags: every talk and podcast episode can have tags (AI and simple rules read the title). Nothing changes on the lists. Open a talk's or episode's ⋯ menu, then Details & tags, to see its tags, hide one, or add your own. Browse them under Search → Tags, or in the car under Talks → Tags. You can now tag podcast episodes too
 - Podcasts and talks are mixed where it helps: topics (and the SA and AA lists) now include podcast episodes, Continue listening shows both, and the car's Topics list includes them. Podcast episodes show "· Podcast" after the show name
 - Add a podcast: tap a result to look at it first, with its description, episode count and newest episodes, then add it

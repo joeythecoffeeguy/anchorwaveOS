@@ -12,7 +12,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import java.io.File
 
@@ -55,6 +57,43 @@ class AnchorwaveTags(private val context: Context, private val http: OkHttpClien
             val parsed = json.decodeFromString<TagsFile>(body)
             _data.value = parsed
             file.writeText(body)
+        }
+    }
+
+    private val _ai = MutableStateFlow(prefs.getBoolean("ai_for_added", false))
+    /** "Let AI tag shows I add": off unless the listener switches it on. */
+    val aiForAdded: StateFlow<Boolean> = _ai
+
+    /** The shows Anchorwave starts with (their tags are made anyway; they are never "sent"). */
+    private val seeds: Set<String> by lazy {
+        runCatching { json.decodeFromString<List<String>>(context.assets.open("podcasts.json").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList()).map(::feedKey).toSet()
+    }
+    private fun feedKey(url: String) = url.lowercase().removePrefix("https://").removePrefix("http://").trimEnd('/')
+
+    /** The shows the listener added themselves. */
+    fun added(shows: List<RssShow>): List<RssShow> = shows.filter { feedKey(it.feedUrl) !in seeds }
+
+    /** Whether the server has tagged episodes of [show] yet. */
+    fun tagged(show: RssShow): Boolean = _data.value?.eps?.keys?.any { it.startsWith(norm(show.title) + "|") } == true
+
+    /** Switches AI tagging for added shows on or off. Switching it on asks for the shows already added. */
+    fun setAiForAdded(on: Boolean, shows: List<RssShow>) {
+        _ai.value = on
+        prefs.edit().putBoolean("ai_for_added", on).apply()
+        if (on) added(shows).forEach { request(it.feedUrl) }
+    }
+
+    /** Asks anchorwave.app to tag a show's episodes: only its feed address is sent, and only with the switch on. */
+    fun request(feedUrl: String) {
+        if (!_ai.value || feedKey(feedUrl) in seeds) return
+        val url = feedUrl.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+        if (url in prefs.getStringSet("asked", emptySet()).orEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val body = ("{\"feed\":" + kotlinx.serialization.json.JsonPrimitive(url).toString() + "}").toRequestBody("application/json".toMediaType())
+                val ok = http.newCall(Request.Builder().url("https://anchorwave.app/api/tags/request").post(body).build()).execute().use { it.isSuccessful }
+                if (ok) prefs.edit().putStringSet("asked", prefs.getStringSet("asked", emptySet()).orEmpty() + url).apply()
+            }
         }
     }
 

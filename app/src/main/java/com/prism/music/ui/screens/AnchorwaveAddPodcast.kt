@@ -62,6 +62,9 @@ fun AnchorwaveAddPodcastPage(bottomPadding: Dp) {
     var message by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<PodcastFinder.Found?>(null) }
+    val aiOn by c.awTags.aiForAdded.collectAsState()
+    val tagData by c.awTags.data.collectAsState()
+    var askAi by remember { mutableStateOf(false) }
     val mine by produceShows().collectAsState()
 
     fun key(url: String) = url.lowercase().removePrefix("https://").removePrefix("http://").trimEnd('/')
@@ -74,6 +77,7 @@ fun AnchorwaveAddPodcastPage(bottomPadding: Dp) {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { c.rssPodcasts.add(url) }
+                c.awTags.request(url)
                 message = "Added. It's in your Podcasts now."
             } catch (e: RssException) {
                 message = e.message ?: "Couldn't add that feed."
@@ -142,6 +146,40 @@ fun AnchorwaveAddPodcastPage(bottomPadding: Dp) {
                 }
             }
         }
+        // "Let AI tag shows I add": off unless switched on; says plainly what is sent.
+        androidx.compose.material3.Card(Modifier.fillMaxWidth().padding(top = 22.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("\u2728 Let AI tag shows I add", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = aiOn, onCheckedChange = { on -> if (on) askAi = true else c.awTags.setAiForAdded(false, mine) })
+                }
+                Text(
+                    if (aiOn) "On: the feed address of each show you add is sent to anchorwave.app, which reads the public feed and tags its episodes. Nothing about you is sent."
+                    else "Off: shows you add get simple tags from their titles, worked out on this phone. Nothing is sent.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val addedShows = remember(mine, tagData) { c.awTags.added(mine) }
+                if (aiOn) addedShows.forEach { sh ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(sh.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(if (c.awTags.tagged(sh)) "Tagged" else "Being made\u2026", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+        if (askAi) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askAi = false },
+            title = { Text("Let AI tag shows you add?") },
+            text = {
+                Text(
+                    "What is sent: the feed address of each show you add.\n\nWhere: anchorwave.app only.\n\nWhat it learns: that someone added that show. Not who, and nothing you listen to. " +
+                        "The tags join the list every Anchorwave phone downloads, so the show's tags are visible to others, without saying who added it.\n\n" +
+                        "What you get: the same \u2728 tags as the built-in shows, usually within a few hours.\n\nYou can switch it off any time. Shows already tagged keep their tags.",
+                )
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { askAi = false; c.awTags.setAiForAdded(true, mine) }) { Text("Turn it on") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askAi = false }) { Text("Keep it off") } },
+        )
         Text(
             "Only the show's name goes to Apple's free podcast directory (and the link to Spotify or YouTube, to read the name). Some Spotify shows are Spotify-only and have no public feed.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
