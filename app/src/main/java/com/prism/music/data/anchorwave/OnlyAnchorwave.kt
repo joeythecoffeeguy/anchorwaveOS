@@ -23,6 +23,11 @@ object OnlyAnchorwave : Interceptor {
         val host = chain.request().url.host
         val update = host in updateHosts && chain.request().header("User-Agent")?.startsWith("Anchorwave/") == true
         if (!allows(host) && !update) throw IOException("Blocked: Anchorwave does not connect to $host")
+        // YouTube Music itself stays closed: its search, home, radio and library would bring music into the app. Only the
+        // one call that gets a video's audio (for Videos → Listen) is let through.
+        if (host == "music.youtube.com" && !chain.request().url.encodedPath.endsWith("/player")) {
+            throw IOException("Blocked: Anchorwave does not use YouTube Music")
+        }
         return chain.proceed(chain.request())
     }
 }
