@@ -267,6 +267,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     // The direct link to an Anchorwave watch (Wear OS). Nothing goes through a server.
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    // play-services brings an old Fragment library along; this keeps it current.
+    implementation("androidx.fragment:fragment:1.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0")
