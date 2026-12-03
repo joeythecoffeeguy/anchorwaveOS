@@ -25,16 +25,20 @@ import java.time.temporal.ChronoUnit
 @Serializable data class Meeting(val time: String, val tz: String, val days: List<Int>, val number: String, val pin: String = "")
 @Serializable data class PhoneState(val since: String? = null, val checked: List<String> = emptyList(), val people: List<Person> = emptyList(), val meetings: List<Meeting> = emptyList())
 @Serializable data class NowPlaying(val title: String = "", val artist: String = "", val playing: Boolean = false)
+@Serializable data class RoomNow(val live: Boolean = false, val status: String = "", val place: Int = 0, val up: Boolean = false, val passing: Boolean = false, val mod: Boolean = false, val sharing: Boolean = false, val endsAt: Long = 0, val waiting: Int = 0)
 @Serializable data class WatchCheckIn(val day: String, val sober: Boolean?, val urges: Int?)
 
 object WatchStore {
     const val STATE = "/aw/state"
     const val NOW = "/aw/now"
+    const val ROOM = "/aw/room"
     private val json = Json { ignoreUnknownKeys = true }
     private val _state = MutableStateFlow(PhoneState())
     val state: StateFlow<PhoneState> = _state
     private val _now = MutableStateFlow(NowPlaying())
     val now: StateFlow<NowPlaying> = _now
+    private val _room = MutableStateFlow(RoomNow())
+    val room: StateFlow<RoomNow> = _room
     private var loaded = false
 
     private fun prefs(c: Context) = c.getSharedPreferences("anchorwave_watch", Context.MODE_PRIVATE)
@@ -55,6 +59,14 @@ object WatchStore {
                 prefs(c).edit().putString("state", text).apply()
                 loaded = true
             } else if (path == NOW) _now.value = json.decodeFromString<NowPlaying>(text)
+            else if (path == ROOM) {
+                val next = json.decodeFromString<RoomNow>(text)
+                // It is this person's turn: three short buzzes, wherever the watch is.
+                if (next.up && !_room.value.up) runCatching {
+                    (c.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180, 120, 180), -1))
+                }
+                _room.value = next
+            }
         }
     }
 
@@ -65,7 +77,7 @@ object WatchStore {
             val items = Wearable.getDataClient(c).dataItems.await()
             for (item in items) {
                 val path = item.uri.path ?: continue
-                if (path == STATE || path == NOW) DataMapItem.fromDataItem(item).dataMap.getString("json")?.let { accept(c, path, it) }
+                if (path == STATE || path == NOW || path == ROOM) DataMapItem.fromDataItem(item).dataMap.getString("json")?.let { accept(c, path, it) }
             }
             items.release()
         }
@@ -133,7 +145,7 @@ class PhoneListener : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         for (e in events) {
             val path = e.dataItem.uri.path ?: continue
-            if (path != WatchStore.STATE && path != WatchStore.NOW) continue
+            if (path != WatchStore.STATE && path != WatchStore.NOW && path != WatchStore.ROOM) continue
             DataMapItem.fromDataItem(e.dataItem).dataMap.getString("json")?.let { WatchStore.accept(this, path, it) }
             if (path == WatchStore.STATE) Surfaces.refresh(this)
         }

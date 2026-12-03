@@ -21,6 +21,8 @@ import java.time.LocalDate
 @Serializable private data class WearMeeting(val time: String, val tz: String, val days: List<Int>, val number: String, val pin: String = "")
 @Serializable private data class WearState(val since: String? = null, val checked: List<String> = emptyList(), val people: List<WearPerson> = emptyList(), val meetings: List<WearMeeting> = emptyList())
 @Serializable private data class WearNow(val title: String = "", val artist: String = "", val playing: Boolean = false)
+/** The Meeting Room as the watch shows it: the place in line and when the turn ends. No names. */
+@Serializable private data class WearRoom(val live: Boolean = false, val status: String = "", val place: Int = 0, val up: Boolean = false, val passing: Boolean = false, val mod: Boolean = false, val sharing: Boolean = false, val endsAt: Long = 0, val waiting: Int = 0)
 @Serializable private data class WearCheckIn(val day: String, val sober: Boolean? = null, val urges: Int? = null)
 
 object WearLink {
@@ -53,10 +55,31 @@ object WearLink {
         return json.encodeToString(WearNow.serializer(), WearNow(song?.title.orEmpty(), song?.artistText.orEmpty(), c.player.isPlaying.value))
     }
 
+    private fun room(c: AppContainer): String {
+        val store = c.room.store.value
+        val st = store.state
+        val live = store.session != null && st != null
+        val me = st?.you
+        val current = st?.current
+        return json.encodeToString(
+            WearRoom.serializer(),
+            if (!live || st == null) WearRoom(status = store.status.name)
+            else WearRoom(
+                live = true, status = store.status.name, place = st.placeInLine() ?: 0, up = current != null && current.pid == me,
+                passing = (st.queue.firstOrNull { it.pid == me }?.passing ?: false) || (current?.pid == me && current.passing),
+                mod = st.mod, sharing = current != null,
+                // The moment the turn ends, by this phone's clock.
+                endsAt = current?.let { it.startedAt + it.limit * 1000L - store.skew } ?: 0L,
+                waiting = st.queue.count { !it.passing },
+            ),
+        )
+    }
+
     /** Sends everything again (the watch asks for this when it opens). */
     fun push(c: AppContainer) {
         put(c, "/aw/state", state(c))
         put(c, "/aw/now", now(c))
+        put(c, "/aw/room", room(c))
     }
 
     /** Keeps the watch's copy up to date while the app is alive. Does nothing harmful when no watch is paired. */
@@ -71,6 +94,9 @@ object WearLink {
         c.scope.launch {
             combine(c.player.currentSong, c.player.isPlaying) { _, _ -> now(c) }.distinctUntilChanged().debounce(400).collect { put(c, "/aw/now", it) }
         }
+        c.scope.launch {
+            c.room.store.collect { put(c, "/aw/room", room(c)) }
+        }
     }
 
     internal fun received(c: AppContainer, path: String, text: String) {
@@ -83,6 +109,12 @@ object WearLink {
                 val before = c.today.checkIns.value[day] ?: CheckIn()
                 c.today.saveCheckIn(day, before.copy(sober = w.sober ?: before.sober, urges = w.urges ?: before.urges))
                 put(c, "/aw/state", state(c))
+            }
+            "/aw/room" -> when (text) {
+                "pass" -> c.room.pass(true)
+                "unpass" -> c.room.pass(false)
+                "done" -> c.room.done()
+                "next" -> c.room.next()
             }
             "/aw/player" -> when (text) {
                 "toggle" -> c.player.togglePlay()

@@ -87,6 +87,7 @@ class WatchActivity : ComponentActivity() {
                     composable("call") { CallScreen() }
                     composable("meetings") { MeetingsScreen() }
                     composable("player") { PlayerScreen() }
+                    composable("room") { RoomScreen() }
                 }
             }
         }
@@ -106,6 +107,7 @@ private fun MenuChip(label: String, primary: Boolean = false, onClick: () -> Uni
 private fun Home(go: (String) -> Unit) {
     val state by WatchStore.state.collectAsState()
     val now by WatchStore.now.collectAsState()
+    val room by WatchStore.room.collectAsState()
     val today = LocalDate.now()
     val days = WatchStore.days(state, today)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -122,6 +124,7 @@ private fun Home(go: (String) -> Unit) {
             item { MenuChip("◔ Ride it out") { go("ride") } }
             item { MenuChip("☎ Call someone") { go("call") } }
             item { MenuChip("▦ Meetings") { go("meetings") } }
+            item { MenuChip(if (room.live) (if (room.up) "Your turn" else "In a Meeting Room") else "Meeting Room", primary = room.live) { go("room") } }
             item { MenuChip("◎ Breathe") { go("breathe") } }
             item { MenuChip(if (now.title.isNotEmpty()) "▶ ${now.title}" else "▶ Player") { go("player") } }
         }
@@ -283,4 +286,56 @@ private fun PlayerScreen() {
             Text(message ?: "Plays on your phone", color = if (message == null) Dim else Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
+}
+
+/** The Meeting Room the phone is in: the place in line, the turn's clock, and Pass and Done. No names are shown. */
+@Composable
+private fun RoomScreen() {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val room by WatchStore.room.collectAsState()
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { while (true) { delay(500); nowMs = System.currentTimeMillis() } }
+    fun send(what: String) { scope.launch { message = if (WatchStore.send(c, "/aw/room", what)) null else "Phone not reachable" } }
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        if (!room.live) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 22.dp)) {
+                Text("MEETING ROOM", color = Soft, fontSize = 10.sp, letterSpacing = 2.sp)
+                Text(
+                    when (room.status) { "ENDED" -> "The room has ended."; "OFFLINE", "CONNECTING" -> "Reconnecting on your phone."; else -> "Start or join a room on your phone. It shows here while you are in it." },
+                    color = Dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        } else {
+            val left = if (room.sharing && room.endsAt > 0) Math.ceil((room.endsAt - nowMs) / 1000.0).toInt() else 0
+            val over = left < 0
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    when { room.up -> "YOUR TURN"; room.passing -> "YOU ARE PASSING"; room.place > 0 -> "YOU ARE " + ordinal(room.place); else -> "IN THE ROOM" },
+                    color = if (room.up) Color(0xFFFFC857) else Soft, fontSize = 10.sp, letterSpacing = 2.sp,
+                )
+                Text(
+                    if (!room.sharing) "-" else (if (over) "+" else "") + "%d:%02d".format(Math.abs(left) / 60, Math.abs(left) % 60),
+                    fontSize = 40.sp, fontWeight = FontWeight.Bold, color = if (over) Color(0xFFFFB4AB) else Color.White,
+                )
+                Text(if (!room.sharing) "Waiting to start" else if (room.up) "your time" else "current speaker", color = Dim, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (room.up) Button(onClick = { send("done") }, colors = ButtonDefaults.buttonColors(backgroundColor = Blue), modifier = Modifier.size(48.dp)) { Text("Done", fontSize = 11.sp) }
+                    else Button(onClick = { send(if (room.passing) "unpass" else "pass") }, colors = ButtonDefaults.buttonColors(backgroundColor = if (room.passing) Blue else BlueDark), modifier = Modifier.size(48.dp)) { Text(if (room.passing) "Back in" else "Pass", fontSize = 11.sp) }
+                    if (room.mod) Button(onClick = { send("next") }, colors = ButtonDefaults.buttonColors(backgroundColor = BlueDark), modifier = Modifier.size(48.dp)) { Text("Next", fontSize = 11.sp) }
+                }
+                Text(message ?: "${room.waiting} waiting", color = if (message == null) Dim else Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+private fun ordinal(n: Int): String = when {
+    n % 100 in 11..13 -> "${n}TH"
+    n % 10 == 1 -> "${n}ST"
+    n % 10 == 2 -> "${n}ND"
+    n % 10 == 3 -> "${n}RD"
+    else -> "${n}TH"
 }
