@@ -66,7 +66,7 @@ object WearLink {
             if (!live || st == null) WearRoom(status = store.status.name)
             else WearRoom(
                 live = true, status = store.status.name, place = st.placeInLine() ?: 0, up = current != null && current.pid == me,
-                passing = (st.queue.firstOrNull { it.pid == me }?.passing ?: false) || (current?.pid == me && current.passing),
+                passing = (st.queue.firstOrNull { it.pid == me }?.passing ?: false) || (current != null && current.pid == me && current.passing),
                 mod = st.mod, sharing = current != null,
                 // The moment the turn ends, by this phone's clock.
                 endsAt = current?.let { it.startedAt + it.limit * 1000L - store.skew } ?: 0L,
