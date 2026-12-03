@@ -529,6 +529,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         LaunchedEffect(Unit) { com.prism.music.data.anchorwave.PodcastSeed.run(c) }
         LaunchedEffect(Unit) { c.videos.start() }
         LaunchedEffect(Unit) { c.awTags.start() }
+        LaunchedEffect(Unit) { com.prism.music.data.anchorwave.WearLink.start(c) }
         // The daily update check follows its setting, and a new version shows what's new once.
         LaunchedEffect(Unit) {
             com.prism.music.data.anchorwave.AutoUpdate.apply(c.app)

@@ -1,4 +1,5 @@
 # What's new
+- A watch app for Wear OS (first stage): day count, check-in, Ride It Out, Breathe, Call someone, Meetings and player buttons, plus a tile and two watch-face slots. The phone shares what it needs straight with the watch; no server is involved
 - Fixed: music could show up in the app. When Videos was added, YouTube Music became reachable again by mistake. It is closed again; only a video's audio is fetched
 - Add a podcast has a new switch, off by default: "Let AI tag shows I add". When on, only the show's feed address goes to anchorwave.app so its episodes get the same tags as the built-in shows
 - Tags: every talk and podcast episode can have tags (AI and simple rules read the title). Nothing changes on the lists. Open a talk's or episode's ⋯ menu, then Details & tags, to see its tags, hide one, or add your own. Browse them under Search → Tags, or in the car under Talks → Tags. You can now tag podcast episodes too

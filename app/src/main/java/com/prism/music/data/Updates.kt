@@ -130,7 +130,7 @@ class UpdateChecker(private val context: Context, private val http: OkHttpClient
             r.header("ETag")?.let { prefs.edit().putString("etag", it).apply() }
             val json = InnerTube.json.parseToJsonElement(r.body.string())
             val version = json.str("tag_name")?.removePrefix("v")?.trim() ?: error("GitHub's answer had no version")
-            val apk = json.arr("assets")?.firstOrNull { it.str("name")?.endsWith(".apk", true) == true }?.str("browser_download_url")
+            val apk = (json.arr("assets")?.firstOrNull { it.str("name") == "Anchorwave.apk" } ?: json.arr("assets")?.firstOrNull { it.str("name")?.endsWith(".apk", true) == true })?.str("browser_download_url")
             val url = apk ?: json.str("html_url") ?: "https://github.com/$REPO/releases/latest"
             prefs.edit().putString("latest_version", version).putString("latest_url", url).putString("latest_notes", json.str("body").orEmpty()).putLong("checked_at", System.currentTimeMillis()).apply()
             _available.value = saved()

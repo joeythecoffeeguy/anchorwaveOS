@@ -34,7 +34,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/anchorwave-release.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=anchorwave\nkeyPassword=%s\n' "$RUNNER_TEMP/anchorwave-release.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
           N=${{ github.run_number }}
-          ./gradlew :app:assembleRelease --console=plain -PappVersionCode=$((100 + N)) -PappVersionName=1.0.$N
+          ./gradlew :app:assembleRelease :wear:assembleRelease --console=plain -PappVersionCode=$((100 + N)) -PappVersionName=1.0.$N
       - name: Keep the app file
         uses: actions/upload-artifact@v4
         with:
@@ -46,4 +46,6 @@ jobs:
         run: |
           N=${{ github.run_number }}
           cp app/build/outputs/apk/release/app-release.apk Anchorwave.apk
-          gh release create "v1.0.$N" Anchorwave.apk --title "Anchorwave 1.0.$N" --notes-file app/src/main/assets/whatsnew.md --latest
+          # The watch app goes up zipped, so a phone looking for its own update (an .apk) can never pick it by mistake.
+          cp wear/build/outputs/apk/release/wear-release.apk AnchorwaveWatch.apk && zip -q AnchorwaveWatch.zip AnchorwaveWatch.apk
+          gh release create "v1.0.$N" Anchorwave.apk AnchorwaveWatch.zip --title "Anchorwave 1.0.$N" --notes-file app/src/main/assets/whatsnew.md --latest

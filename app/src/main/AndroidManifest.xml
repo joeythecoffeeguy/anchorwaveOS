@@ -512,5 +512,12 @@
             android:name="ai.onnxruntime.TelemetryInitializer"
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
             tools:node="remove" />
+        <!-- An Anchorwave watch: its check-ins and player buttons arrive here, straight from the watch. -->
+        <service android:name=".data.anchorwave.WearListener" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/aw" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
