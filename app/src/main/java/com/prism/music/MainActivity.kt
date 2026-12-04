@@ -534,6 +534,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         LaunchedEffect(Unit) {
             com.prism.music.data.anchorwave.AutoUpdate.apply(c.app)
             if (com.prism.music.data.anchorwave.WhatsNew.due(c.app, com.prism.music.BuildConfig.VERSION_CODE)) navController.navigate("aw-whatsnew")
+            // Once: the setup screen, if notifications or background running are still off.
+            else if (com.prism.music.ui.screens.SetupState.due(c.app)) navController.navigate("aw-setup")
         }
         com.prism.music.ui.components.LyricsToFilesHost()
         val haze = rememberHazeState()
@@ -765,6 +767,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("aw-list/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTalkListScreen(entry.arguments?.getString("kind").orEmpty(), "", bottomPadding) } }
                         composable("aw-speaker/{name}", listOf(navArgument("name") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTalkListScreen("speaker", entry.arguments?.getString("name").orEmpty(), bottomPadding) } }
                         composable("aw-pcat/{kind}/{arg}", listOf(navArgument("kind") { type = NavType.StringType }, navArgument("arg") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.AnchorwavePodcastCategoryScreen(entry.arguments?.getString("kind").orEmpty(), entry.arguments?.getString("arg").orEmpty(), bottomPadding) } }
+                        composable("aw-setup") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveSetupScreen(bottomPadding) } }
                         composable("aw-tags") { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveTagsScreen(bottomPadding) } }
                         composable("aw-tag/{name}", listOf(navArgument("name") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveTagScreen(entry.arguments?.getString("name").orEmpty(), bottomPadding) } }
                         composable("aw-speakers") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveSpeakersScreen(bottomPadding) } }

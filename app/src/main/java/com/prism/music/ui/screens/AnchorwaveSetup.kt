@@ -85,8 +85,13 @@ fun AnchorwaveSetupScreen(bottomPadding: Dp) {
     val resumed = rememberResumeCount()
     var tick by remember { mutableIntStateOf(0) }
     var asking by remember { mutableStateOf<SetupItem?>(null) }
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val back = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { tick++ }
+    var askedAt by remember { mutableStateOf(0L) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        tick++
+        // Android shows its popup only so many times. When it answers at once without showing one, open the app's notification settings instead.
+        if (!granted && System.currentTimeMillis() - askedAt < 500) runCatching { back.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+    }
     fun open(intent: Intent) { runCatching { back.launch(intent) }.onFailure { runCatching { back.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) } } }
     val appSettings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
 
@@ -99,8 +104,7 @@ fun AnchorwaveSetupScreen(bottomPadding: Dp) {
                 "Anchorwave uses them for:\n• your daily check-in reminder\n• the meeting reminders you picked\n• “it’s your turn” in a Meeting Room\n\nThey never show a meeting’s or a fellowship’s name on your lock screen.",
                 "Continue",
             ) {
-                if (Build.VERSION.SDK_INT >= 33 && androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(context as android.app.Activity, Manifest.permission.POST_NOTIFICATIONS).not() && !SetupState.notifications(context)) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else if (Build.VERSION.SDK_INT >= 33 && !SetupState.notifications(context)) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (Build.VERSION.SDK_INT >= 33 && !SetupState.notifications(context)) { askedAt = System.currentTimeMillis(); askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
                 else open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             },
             SetupItem(

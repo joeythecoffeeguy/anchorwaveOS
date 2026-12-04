@@ -77,6 +77,7 @@ fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
                     Text("No ads, no tracking. Anchorwave connects to anchorwave.app, to Google Drive for talks stored there, to a podcast’s own server for the podcasts you open, to GitHub only to look for updates, and to YouTube only for Videos.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                 }
             }
+            LibraryCard("Notifications and permissions", "Reminders, on-time alarms, background") { nav.go("aw-setup") }
             LibraryCard("Reminders", "Daily check-in and meetings") { nav.go("aw-reminders") }
             LibraryCard("Updates", "New versions and what changed") { nav.go("aw-updates") }
             listOf(

@@ -53,7 +53,12 @@ object Reminders {
         alarms.cancel(pending(c, "checkin", "daily"))
         (s.picked + all.map { it.id }).forEach { alarms.cancel(pending(c, "meeting", it)) }
         fun set(at: ZonedDateTime, kind: String, id: String) {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending(c, kind, id))
+            // At the exact minute when the phone allows it (see the setup screen), else as close as Android will give.
+            val exact = android.os.Build.VERSION.SDK_INT < 31 || runCatching { alarms.canScheduleExactAlarms() }.getOrDefault(false)
+            runCatching {
+                if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending(c, kind, id))
+                else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending(c, kind, id))
+            }.onFailure { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending(c, kind, id)) }
         }
         if (s.dailyOn) {
             var at = now.with(LocalTime.of(s.hour, s.minute))
