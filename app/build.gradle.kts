@@ -269,6 +269,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     // play-services brings an old Fragment library along; this keeps it current.
     implementation("androidx.fragment:fragment:1.8.5")
+    // Instant alerts (push), off until the listener switches them on.
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0")

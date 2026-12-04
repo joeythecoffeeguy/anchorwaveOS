@@ -181,6 +181,8 @@ class MeetingRoomClient(private val app: Context, http: OkHttpClient, private va
             }
             "joined" -> o["pid"]?.jsonPrimitive?.contentOrNull?.let { pid ->
                 _store.update { it.copy(session = it.session?.copy(pid = pid)) }; remember()
+                // With "your turn" alerts on, the room may reach this phone when the app is closed.
+                AwPush.turnToken(app)?.let { t -> socket?.send(buildJsonObject { put("t", "push"); put("token", t) }.toString()) }
             }
             "error" -> drop(when (o["code"]?.jsonPrimitive?.contentOrNull) { "locked" -> RoomStatus.LOCKED; "full" -> RoomStatus.FULL; else -> RoomStatus.MISSING })
             "ended" -> drop(RoomStatus.ENDED)

@@ -36,6 +36,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.collectAsState
+import com.prism.music.data.anchorwave.AwPush
 import com.prism.music.ui.LocalNavigator
+import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.components.rememberResumeCount
 import com.prism.music.ui.theme.PrismIcons
 
@@ -153,10 +158,11 @@ fun AnchorwaveSetupScreen(bottomPadding: Dp) {
                 ) { Text(if (item.on) "On" else if (item.title.startsWith("Samsung")) "Open" else "Turn on", color = if (item.on) Color(0xFF1E7A3A) else MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge) }
             }
         }
+        InstantAlerts()
         Spacer(Modifier.height(8.dp))
         Button(onClick = { nav.back() }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         Text(
-            "Nothing here sends anything about you anywhere. These are permissions on this phone only.",
+            "The permissions above stay on this phone and send nothing about you anywhere. Instant alerts are the one part that uses Google, and only if you switch them on.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp, start = 4.dp),
         )
         Spacer(Modifier.height(bottomPadding + 16.dp))
@@ -170,6 +176,62 @@ fun AnchorwaveSetupScreen(bottomPadding: Dp) {
                 if (item.on) Text("This is already on.", style = MaterialTheme.typography.labelLarge, color = Color(0xFF1E7A3A))
                 Button(onClick = { asking = null; item.run() }, modifier = Modifier.fillMaxWidth()) { Text(if (item.on) "Open its settings" else item.action) }
                 FilledTonalButton(onClick = { asking = null }, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
+            }
+        }
+    }
+}
+
+
+/** Instant alerts (push): one master switch, a switch for each kind, and a test button. Off until switched on. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InstantAlerts() {
+    val context = LocalContext.current
+    val c = LocalContainer.current
+    val on by AwPush.on.collectAsState()
+    var tick by remember { mutableIntStateOf(0) }
+    var explain by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val shape = RoundedCornerShape(8.dp)
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("⚡", fontSize = 22.sp)
+            Column(Modifier.weight(1f).clickable { explain = true }) {
+                Text("Instant alerts", style = MaterialTheme.typography.titleMedium)
+                Text("Reach you even when the app is closed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = on, onCheckedChange = { if (it) explain = true else { AwPush.setOn(context, false); result = null } })
+        }
+        if (on) {
+            key(tick) {
+                AwPush.Kind.entries.forEach { kind ->
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(kind.title, style = MaterialTheme.typography.bodyLarge)
+                            Text(kind.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = AwPush.wants(context, kind), onCheckedChange = { AwPush.setKind(context, kind, it); tick++ })
+                    }
+                }
+            }
+            FilledTonalButton(onClick = { result = "Sending…"; AwPush.test(context, c.http) { result = it } }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Send me a test alert") }
+            result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)) }
+            if (!SetupState.notifications(context)) Text("Notifications are off above, so alerts cannot show yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+    if (explain) {
+        ModalBottomSheet(onDismissRequest = { explain = false }) {
+            Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Turn on instant alerts?", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Without this, Anchorwave can only alert you while it is open. With it, you hear at once when:\n• it’s your turn in a Meeting Room\n• a live event starts\n• new talks are added\n\n" +
+                        "How it works: alerts travel through Google’s push service, the same one almost every Android app uses. Google gives this phone a random push address. It is not your name, number or email, and Anchorwave has no account for you.\n\n" +
+                        "An alert carries only its kind, such as “your turn”. It never carries a name, a room, a fellowship or a talk title. Switching this off deletes the push address.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (on) Text("This is already on.", style = MaterialTheme.typography.labelLarge, color = Color(0xFF1E7A3A))
+                else Button(onClick = { explain = false; AwPush.setOn(context, true) }, modifier = Modifier.fillMaxWidth()) { Text("Turn on") }
+                FilledTonalButton(onClick = { explain = false }, modifier = Modifier.fillMaxWidth()) { Text(if (on) "Close" else "Not now") }
             }
         }
     }
