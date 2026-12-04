@@ -8,7 +8,8 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell settings put system screen_off_timeout 1800000
 adb shell cmd uimode night no || true
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 40
+sleep 15; adb devices; adb shell pidof $PKG || { echo 'app not running'; adb logcat -d -b crash | tail -40; }
+sleep 25; adb devices
 
 shot() { adb exec-out screencap -p > "shots/$1.png"; echo "saved $1"; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml u.xml >/dev/null 2>&1; }

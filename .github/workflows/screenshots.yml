@@ -29,6 +29,11 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 900
+          cores: 4
+          ram-size: 6144M
+          heap-size: 1024M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash .github/scripts/screenshots.sh ${{ runner.temp }}/Anchorwave.apk
       - name: Keep the screenshots
         if: always()
