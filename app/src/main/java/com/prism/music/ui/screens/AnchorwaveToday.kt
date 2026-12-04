@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -75,99 +76,95 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
     val greeting = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) { in 5..11 -> "Good morning"; in 12..17 -> "Good afternoon"; else -> "Good evening" }
     val scheme = MaterialTheme.colorScheme
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text(today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())).uppercase(), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 20.dp))
-        Text(greeting, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 4.dp, bottom = 14.dp))
+    val c = LocalContainer.current
+    val nav = com.prism.music.ui.LocalNavigator.current
+    val talks by c.anchorwave.songs.collectAsState()
+    val shows by c.rssPodcasts.shows.collectAsState()
+    val tagData by c.awTags.data.collectAsState()
+    val hiddenTags by c.awTags.hidden.collectAsState()
+    val inProgress by c.episodes.inProgress.collectAsState()
+    val recentSongs by c.library.recent.collectAsState(emptyList())
+    val current by c.player.currentSong.collectAsState()
+    val start = since
+    val days = start?.let { TodayStore.daysSince(it, today) }
+    val done = checkIns.keys
+    val doneToday = today in done
+    // Talks and podcasts that fit the day, from the check-in, the day count and the tags. Worked out on this phone.
+    val rows = remember(today, checkIns[today], days, talks, shows, tagData, hiddenTags, inProgress) {
+        com.prism.music.data.anchorwave.TodayPicks.rows(
+            today, checkIns[today], days, talks, shows, c.awTags,
+            inProgress.map { it.song }.filter { it.isRss || com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(it.id) },
+            recentSongs.take(25).map { it.id }.toSet(),
+        )
+    }
 
-        UpdateNotice()
-        Spacer(Modifier.height(10.dp))
-        // The day counter
-        val start = since
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF19B3A1), Color(0xFF3E7BD6), Color(0xFF8E55C8))))
-                .clickable { pickingDate = true }.padding(22.dp),
-        ) {
-            if (start == null) {
-                Column {
-                    Text("Add your sobriety date", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    Text("Optional. It is used for your day counter and stays on this phone.", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(12.dp))
-                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.25f)) { Text("Choose a date", color = Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
+        Text(today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())).uppercase(), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
+        Text("Today", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 20.dp, bottom = 12.dp))
+        Box(Modifier.padding(horizontal = 16.dp)) { UpdateNotice() }
+
+        // Shortcut tiles, two across (as on Prism's Home and on Listen).
+        val streak = store.streak(today)
+        val (reached, next) = if (start != null) TodayStore.milestones(start, today) else (null to ("" to 0))
+        val tiles = listOf(
+            TodayTile(if (days == null) "Day count" else "Day ${"%,d".format(days + 1)}", if (start == null) "Add your date" else if (reached != null) "Today: $reached" else "${next.first} in ${next.second} d", if (days == null) "+" else "★", Color(0xFF4650C5)) { pickingDate = true },
+            TodayTile(if (doneToday) "Checked in" else "Check in", if (streak > 0) "$streak-day streak" else "One honest minute", "✓", Color(0xFF139384)) { checkingIn = true },
+            TodayTile("Ride it out", "It will pass", "◔", Color(0xFFE0913F)) { nav.go("aw-ride") },
+            TodayTile("I’m struggling", "Call someone, help now", "☎", Color(0xFFB8404A)) { nav.go("aw-struggle") },
+            TodayTile("Meetings", "Phone and my group", "▦", Color(0xFF3566C8)) { nav.go("aw-meetings") },
+            TodayTile("Breathe", "One slow minute", "◎", Color(0xFF7C5CE0)) { nav.go("aw-breathe") },
+        )
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            tiles.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { t -> TodayTileView(t, Modifier.weight(1f)) } }
+            }
+        }
+
+        // This week's check-ins.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            (6 downTo 0).map { today.minusDays(it.toLong()) }.forEach { day ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    val on = day in done
+                    Box(
+                        Modifier.size(24.dp).clip(CircleShape).background(if (on) scheme.primary else Color.Transparent)
+                            .border(2.dp, if (on) scheme.primary else scheme.outlineVariant, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (on) Text("✓", color = scheme.onPrimary, fontSize = 12.sp) }
                 }
-            } else {
-                val days = TodayStore.daysSince(start, today)
-                val (y, m, d) = TodayStore.breakdown(start, today)
-                val (reached, next) = TodayStore.milestones(start, today)
-                Column {
-                    Text("SOBER FOR", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.labelMedium, letterSpacing = 1.4.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("%,d".format(days), color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.Light)
-                        Text(if (days == 1) "  day" else "  days", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 12.dp))
-                    }
-                    Text(
-                        listOfNotNull(y.takeIf { it > 0 }?.let { if (it == 1) "1 year" else "$it years" }, m.takeIf { it > 0 }?.let { if (it == 1) "1 month" else "$it months" }, "$d ${if (d == 1) "day" else "days"}").joinToString(" · "),
-                        color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.22f)) {
-                        Text(
-                            if (reached != null) "Today: $reached" else "${next.first} in ${next.second} ${if (next.second == 1) "day" else "days"}",
-                            color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        )
+            }
+        }
+
+        // The picks: square covers in rows that scroll sideways.
+        rows.forEach { row ->
+            SectionTitle(row.title, onMore = row.more?.let { route -> { nav.go(route) } })
+            row.why?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp)) }
+            val list = row.cards.map { it.song }
+            androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(row.cards.size) { i ->
+                    val card = row.cards[i]
+                    Column(Modifier.width(138.dp).clickable { c.player.playTapped(list, i, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.LIBRARY, "Today")) }) {
+                        Box {
+                            com.prism.music.ui.components.Artwork(card.song.thumbnail, Modifier.size(138.dp), RoundedCornerShape(8.dp))
+                            if (card.label.isNotBlank()) Text(
+                                card.label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 3.dp),
+                            )
+                            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                                Text(if (current?.id == card.song.id) "❚❚" else "▶", color = Color(0xFF33408F), fontSize = 13.sp)
+                            }
+                        }
+                        Text(card.song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text(card.song.artistText, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
         }
 
         // The next meeting
-        Spacer(Modifier.height(12.dp))
-        NextMeetingCard()
-
-        // The check-in
-        Spacer(Modifier.height(12.dp))
-        val done = checkIns.keys
-        val doneToday = today in done
-        Surface(shape = RoundedCornerShape(24.dp), color = scheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Daily check-in", style = MaterialTheme.typography.titleMedium)
-                        val streak = store.streak(today)
-                        Text((if (streak > 0) "$streak-day streak · " else "") + "stays on this phone", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    }
-                    Button(onClick = { checkingIn = true }) { Text(if (doneToday) "Edit" else "Start") }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    (6 downTo 0).map { today.minusDays(it.toLong()) }.forEach { day ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                            Spacer(Modifier.height(4.dp))
-                            val on = day in done
-                            Box(
-                                Modifier.size(28.dp).clip(CircleShape).background(if (on) scheme.primary else Color.Transparent)
-                                    .border(2.dp, if (day == today && !on) Color(0xFFC98A1B) else if (on) scheme.primary else scheme.outlineVariant, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) { if (on) Text("✓", color = scheme.onPrimary, fontSize = 14.sp) }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        val nav = com.prism.music.ui.LocalNavigator.current
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFFBC56B), Color(0xFFF28A3C))))
-                .clickable { nav.go("aw-struggle") }.padding(18.dp),
-        ) {
-            Column {
-                Text("I’m struggling", style = MaterialTheme.typography.titleMedium, color = Color(0xFF3A1E00), fontWeight = FontWeight.Bold)
-                Text("Help for right now", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B3300))
-            }
-        }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { NextMeetingCard() }
         Spacer(Modifier.height(bottomPadding + 16.dp))
     }
 
@@ -219,6 +216,23 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Save") }
             }
+        }
+    }
+}
+
+/** A shortcut on Today: a coloured square with a mark, a title and a line under it. */
+private class TodayTile(val title: String, val detail: String, val mark: String, val color: Color, val onClick: () -> Unit)
+
+@Composable
+private fun TodayTileView(t: TodayTile, modifier: Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).clickable(onClick = t.onClick).height(58.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(58.dp).background(t.color), contentAlignment = Alignment.Center) { Text(t.mark, color = Color.White, fontSize = 20.sp) }
+        Column(Modifier.padding(horizontal = 10.dp)) {
+            Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(t.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

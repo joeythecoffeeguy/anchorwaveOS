@@ -1,4 +1,5 @@
 # What's new
+- Today has a new look in Prism's style: square shortcut tiles, then talks and podcasts picked for the day in rows you swipe sideways. The picks react to your check-in (a hard day brings a short talk and the day's theme first). It is all worked out on your phone
 - Watch, stage two: Meeting Room on your wrist. While your phone is in a room, the watch shows your place in line and the turn's clock, buzzes three times when it is your turn, and has Pass, Done and (for the moderator) Next
 - A watch app for Wear OS (first stage): day count, check-in, Ride It Out, Breathe, Call someone, Meetings and player buttons, plus a tile and two watch-face slots. The phone shares what it needs straight with the watch; no server is involved
 - Fixed: music could show up in the app. When Videos was added, YouTube Music became reachable again by mistake. It is closed again; only a video's audio is fetched
