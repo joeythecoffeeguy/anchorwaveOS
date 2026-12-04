@@ -180,6 +180,7 @@ object TagRules {
     fun of(title: String, fellowshipText: String): List<String> {
         val out = LinkedHashSet<String>()
         for ((name, re) in rules) if (re.containsMatchIn(title)) out += name
+        if (fellowshipText.contains("Women in SA", true)) out += "Women"
         for (m in stepRe.findAll(title)) {
             val n = words[m.groupValues[1].lowercase()] ?: m.groupValues[1].toIntOrNull() ?: 0
             if (n in 1..12) { out += "Step $n"; out += "The Steps" }

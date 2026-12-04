@@ -772,6 +772,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("aw-tags") { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveTagsScreen(bottomPadding) } }
                         composable("aw-tag/{name}", listOf(navArgument("name") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveTagScreen(entry.arguments?.getString("name").orEmpty(), bottomPadding) } }
                         composable("aw-speakers") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveSpeakersScreen(bottomPadding) } }
+                        composable("aw-women") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveWomenScreen(bottomPadding) } }
+                        composable("aw-women/{page}", listOf(navArgument("page") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveWomenPage(entry.arguments?.getString("page").orEmpty(), bottomPadding) } }
                         composable("aw-videos") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveVideosScreen(bottomPadding) } }
                         composable("aw-watch/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveWatchScreen(entry.arguments?.getString("id").orEmpty(), bottomPadding) } }
                         composable("aw-topics") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTopicsScreen(bottomPadding) } }

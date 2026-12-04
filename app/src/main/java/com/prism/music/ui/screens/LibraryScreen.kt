@@ -677,6 +677,7 @@ fun LibraryScreen(bottomPadding: Dp) {
                             }
                         }
                         // Anchorwave: Videos from the speakers' YouTube channels.
+                        item(key = "tile-women") { ShortcutTile("Women in SA", "SA’s Welcome Packet for Women", PrismIcons.Person, asList) { nav.go("aw-women") } }
                         item(key = "tile-videos") { ShortcutTile("Videos", c.videos.channels.joinToString(", ") { it.name }, PrismIcons.Video, asList) { nav.go("aw-videos") } }
                       }
                       val folderTile: @Composable (com.prism.music.data.PlaylistFolder) -> Unit = { f ->

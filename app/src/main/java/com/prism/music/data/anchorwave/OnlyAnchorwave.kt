@@ -5,11 +5,15 @@ import okhttp3.Response
 import java.io.IOException
 
 /**
- * Privacy guard: the app may only reach Anchorwave's own servers, and the public Drive file a talk plays from.
+ * Privacy guard: the app may only reach Anchorwave's own servers, the public Drive file a talk plays from, and sa.org
+ * for Women in SA (SA's own pages, brochures and the scripts it links to).
  * Every other address (YouTube, Spotify, Last.fm, lyrics sites, analytics...) is refused before a connection is made.
  */
 object OnlyAnchorwave : Interceptor {
-    private val allowed = listOf("anchorwave.app", "drive.usercontent.google.com", "drive.google.com")
+    private val allowed = listOf("anchorwave.app", "drive.usercontent.google.com", "drive.google.com", "sa.org", "docs.google.com")
+
+    /** Where Google hands out the text of a document: only for the scripts in Women in SA. */
+    private fun documentText(host: String) = host.endsWith("-docstext.googleusercontent.com")
 
     /** Only for Videos (YouTube channels of speakers): the channel feeds and pages, the pictures, and the audio. */
     private val youtube = listOf("youtube.com", "ytimg.com", "googlevideo.com", "youtubei.googleapis.com", "jnn-pa.googleapis.com")
@@ -17,7 +21,7 @@ object OnlyAnchorwave : Interceptor {
     /** GitHub, only for Anchorwave's own update check and download (they say who they are in the User-Agent). */
     private val updateHosts = listOf("api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
 
-    fun allows(host: String): Boolean = (allowed + youtube).any { host == it || host.endsWith(".$it") }
+    fun allows(host: String): Boolean = (allowed + youtube).any { host == it || host.endsWith(".$it") } || documentText(host)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val host = chain.request().url.host

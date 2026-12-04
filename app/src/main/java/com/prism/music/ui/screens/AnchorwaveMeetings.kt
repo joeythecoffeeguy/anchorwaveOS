@@ -132,7 +132,8 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
     val context = LocalContext.current
     val list by c.meetings.meetings.collectAsState()
     var tab by rememberSaveable { mutableStateOf("Phone") }
-    var filter by rememberSaveable { mutableStateOf("All") }
+    var filter by rememberSaveable { mutableStateOf(if (com.prism.music.data.anchorwave.WomenInSa.openMeetingsOnWomen) "Women’s" else "All") }
+    LaunchedEffect(Unit) { com.prism.music.data.anchorwave.WomenInSa.openMeetingsOnWomen = false }
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     var open by remember { mutableStateOf<Occurrence?>(null) }
     var picked by remember { mutableStateOf(Reminders.settings(context).picked) }
@@ -177,7 +178,7 @@ fun AnchorwaveMeetingsScreen(bottomPadding: Dp) {
                         Text("No women’s phone meetings listed yet", style = MaterialTheme.typography.titleMedium)
                         Text("Women’s meetings do exist in SA. SA’s women’s contact line can connect you with one and with other women in the fellowship.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         androidx.compose.material3.Button(onClick = { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:18664248777"))) }, modifier = Modifier.fillMaxWidth()) { Text("Call 1-866-424-8777") }
-                        androidx.compose.material3.TextButton(onClick = { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.sa.org/women/"))) }, modifier = Modifier.fillMaxWidth()) { Text("Open SA’s page for women") }
+                        androidx.compose.material3.TextButton(onClick = { nav.go("aw-women") }, modifier = Modifier.fillMaxWidth()) { Text("Open Women in SA") }
                     }
                 }
             }
