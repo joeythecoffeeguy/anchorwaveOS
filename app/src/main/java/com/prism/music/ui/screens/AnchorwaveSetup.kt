@@ -224,7 +224,7 @@ private fun InstantAlerts() {
             Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Turn on instant alerts?", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Without this, Anchorwave can only alert you while it is open. With it, you hear at once when:\n• it’s your turn in a Meeting Room\n• a live event starts\n• new talks are added\n\n" +
+                    "Without this, Anchorwave can only alert you while it is open. With it, you hear at once when:\n• it’s your turn in a Meeting Room\n• a live event starts\n• new talks are added\n\u2022 a new version of Anchorwave is ready\n\n" +
                         "How it works: alerts travel through Google’s push service, the same one almost every Android app uses. Google gives this phone a random push address. It is not your name, number or email, and Anchorwave has no account for you.\n\n" +
                         "An alert carries only its kind, such as “your turn”. It never carries a name, a room, a fellowship or a talk title. Switching this off deletes the push address.",
                     style = MaterialTheme.typography.bodyMedium,

@@ -21,8 +21,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Instant alerts ("push"), through Google's Firebase Cloud Messaging: your turn in a Meeting Room, a live event starting,
- * new talks. It is off until switched on in the setup screen. A push carries only its kind (never a name or a title); the
- * words shown are written here on the phone. For the two kinds sent to everyone, the phone only tells Google which kinds
+ * new talks, a new version of the app. It is off until switched on in the setup screen. A push carries only its kind (never a name or a title); the
+ * words shown are written here on the phone. For the kinds sent to everyone, the phone only tells Google which kinds
  * it wants; Anchorwave's server keeps no list of phones. For "your turn", the phone's push address is kept with the room
  * while the room lasts.
  */
@@ -31,6 +31,7 @@ object AwPush {
         TURN("turn", "Your turn in a Meeting Room", "When the app is closed or the phone is locked"),
         LIVE("live", "A live event is starting", "Broadcasts by approved hosts"),
         TALKS("talks", "New talks", "When talks are added to the library"),
+        UPDATE("update", "A new version of Anchorwave", "When an update is ready to install"),
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences("anchorwave_push", Context.MODE_PRIVATE)
@@ -79,7 +80,7 @@ object AwPush {
             val fm = FirebaseMessaging.getInstance()
             fm.isAutoInitEnabled = on
             if (!on) {
-                fm.unsubscribeFromTopic("live"); fm.unsubscribeFromTopic("talks")
+                fm.unsubscribeFromTopic("live"); fm.unsubscribeFromTopic("talks"); fm.unsubscribeFromTopic("updates")
                 fm.deleteToken()
                 token = null
                 return
@@ -87,6 +88,7 @@ object AwPush {
             fm.token.addOnSuccessListener { t -> token = t; onToken?.invoke(t) }
             if (wants(c, Kind.LIVE)) fm.subscribeToTopic("live") else fm.unsubscribeFromTopic("live")
             if (wants(c, Kind.TALKS)) fm.subscribeToTopic("talks") else fm.unsubscribeFromTopic("talks")
+            if (wants(c, Kind.UPDATE)) fm.subscribeToTopic("updates") else fm.unsubscribeFromTopic("updates")
         }
     }
 
@@ -118,7 +120,14 @@ object AwPush {
         val kind = Kind.entries.firstOrNull { it.key == type }
         if (type != "test" && (kind == null || !wants(c, kind))) return
         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        // A phone that already has this version (or a newer one) says nothing.
+        if (type == "update") {
+            val pushed = data["v"]?.substringAfterLast('.')?.toIntOrNull()
+            val mine = com.prism.music.BuildConfig.VERSION_NAME.substringAfterLast('.').toIntOrNull()
+            if (pushed != null && mine != null && mine >= pushed) return
+        }
         val (title, text) = when (type) {
+            "update" -> "A new version of Anchorwave is ready" to "Tap to open the app and install it"
             "turn" -> "You’re up" to "It’s your turn in the Meeting Room"
             "live" -> "A live event has started" to "Tap to listen"
             "talks" -> (data["n"]?.toIntOrNull()?.let { if (it == 1) "A new talk was added" else "$it new talks were added" } ?: "New talks were added") to "Open Anchorwave to listen"
