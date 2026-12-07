@@ -21,9 +21,17 @@ object MediaFireLink {
     fun resolve(http: OkHttpClient, link: String): String {
         val key = feedLink.find(link)?.groupValues?.get(1) ?: return link
         found[key]?.let { (url, at) -> if (System.currentTimeMillis() - at < KEPT_MS) return url }
-        val page = http.newCall(Request.Builder().url("https://www.mediafire.com/file/$key/file").header("User-Agent", BROWSER).build())
-            .execute().use { r -> if (!r.isSuccessful) throw IOException("This talk can't be reached right now (${r.code})") else r.body?.string().orEmpty() }
-        val url = download.find(page)?.value ?: throw IOException("This talk can't be reached right now")
+        // MediaFire answers with either the file's page or a redirect straight to the file: redirects aren't followed
+        // here, so the recording itself is never read by this lookup.
+        val url = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+            .newCall(Request.Builder().url("https://www.mediafire.com/file/$key/file").header("User-Agent", BROWSER).build())
+            .execute().use { r ->
+                when {
+                    r.isRedirect -> r.header("Location")?.takeIf { download.matches(it) }
+                    r.isSuccessful -> r.peekBody(2_000_000).string().let { download.find(it)?.value }
+                    else -> throw IOException("This talk can't be reached right now (${r.code})")
+                }
+            } ?: throw IOException("This talk can't be reached right now")
         found[key] = url to System.currentTimeMillis()
         return url
     }
