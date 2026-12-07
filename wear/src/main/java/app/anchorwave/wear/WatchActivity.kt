@@ -77,6 +77,15 @@ class WatchActivity : ComponentActivity() {
                 val nav = rememberSwipeDismissableNavController()
                 val c = LocalContext.current
                 LaunchedEffect(Unit) { WatchStore.refresh(c) }
+                // An update sent from the phone: Android's install question, shown once this app is on screen.
+                LaunchedEffect(Unit) {
+                    SelfUpdate.pendingConfirm.collect { ask ->
+                        if (ask != null) {
+                            SelfUpdate.pendingConfirm.value = null
+                            runCatching { c.startActivity(android.content.Intent(ask).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                    }
+                }
                 SwipeDismissableNavHost(navController = nav, startDestination = "home") {
                     composable("home") { Home { nav.navigate(it) } }
                     composable("checkin") { CheckInScreen { nav.popBackStack() } }

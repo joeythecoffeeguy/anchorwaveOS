@@ -161,6 +161,8 @@ object WearLink {
 /** Hears the watch: a check-in, a player button, or a request for a fresh copy. */
 class WearListener : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
+        // The watch saying which build of its app it has (Settings → Watch).
+        if (event.path == WatchInstaller.INFO) { WatchInstaller.answered(event.sourceNodeId, String(event.data)); return }
         val c = (applicationContext as? com.prism.music.PrismApp)?.container ?: return
         WearLink.received(c, event.path, String(event.data))
     }

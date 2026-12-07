@@ -167,4 +167,18 @@ class PhoneListener : WearableListenerService() {
             if (path == WatchStore.STATE) Surfaces.refresh(this)
         }
     }
+
+    /** The phone's Settings → Watch asking which build is here. */
+    override fun onMessageReceived(event: com.google.android.gms.wearable.MessageEvent) {
+        if (event.path == SelfUpdate.INFO_ASK) SelfUpdate.answer(this, event.sourceNodeId)
+    }
+
+    /** The phone sending a newer build of this app. */
+    override fun onChannelOpened(channel: com.google.android.gms.wearable.ChannelClient.Channel) {
+        if (channel.path == SelfUpdate.APK) SelfUpdate.receive(this, channel)
+    }
+
+    override fun onInputClosed(channel: com.google.android.gms.wearable.ChannelClient.Channel, closeReason: Int, appSpecificErrorCode: Int) {
+        if (channel.path == SelfUpdate.APK) SelfUpdate.received(this, closeReason)
+    }
 }

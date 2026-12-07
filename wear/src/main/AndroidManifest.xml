@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Updates sent from the phone's Settings → Watch (SelfUpdate). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -37,6 +39,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Opened by the phone once it has sent an update, so Android's install question is on screen. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="anchorwave-wear" android:host="${applicationId}" android:path="/update" />
+            </intent-filter>
         </activity>
 
         <!-- Hears from the phone when the day count, contacts, meetings or what is playing change. -->
@@ -45,7 +54,17 @@
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/aw" />
             </intent-filter>
+            <!-- The phone's Settings → Watch asking what is installed, and sending an update. -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/aw/info" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/aw/apk" />
+            </intent-filter>
         </service>
+        <receiver android:name=".InstallResultReceiver" android:exported="false" />
 
         <!-- The tile: the day count and the next meeting's time. No names. -->
         <service

@@ -1,6 +1,7 @@
 import java.awt.geom.Path2D
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.security.MessageDigest
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -269,6 +270,14 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     // play-services brings an old Fragment library along; this keeps it current.
     implementation("androidx.fragment:fragment:1.8.5")
+    // Settings → Watch: this phone puts the watch app on the watch itself. Outside the Play Store only ADB can install
+    // on a watch, so the phone is the ADB client over the watch's Wireless debugging (see WatchInstaller; the method is
+    // BitChord's, GPL-3.0). bcpkix makes the certificate the phone identifies itself with.
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    implementation("org.bouncycastle:bcpkix-jdk15to18:1.81")
+    // Opens the watch app after an update is sent, so its install question is on screen.
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
     // Instant alerts (push), off until the listener switches them on.
     implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
@@ -750,6 +759,47 @@ androidComponents {
     onVariants { variant ->
         variant.sources.res?.addGeneratedSourceDirectory(splitTranslations, SplitTranslations::resDir)
         variant.sources.assets?.addGeneratedSourceDirectory(splitTranslations, SplitTranslations::assetsDir)
+    }
+}
+
+/*
+ * The watch app rides inside the phone app (assets/wear/), so Settings → Watch can install or update it with no
+ * computer. Same package and signing key as the phone app, which the phone-to-watch link needs. A SHA-256 goes with it,
+ * so the phone can tell whether the watch has this very build. `-PnoWear` leaves it out for a quick local build.
+ */
+abstract class BundleWearApk : DefaultTask() {
+    @get:InputFiles abstract val apks: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val out = outputDir.get().asFile.resolve("wear")
+        out.deleteRecursively()
+        out.mkdirs()
+        val apk = apks.asFileTree.matching { include("*.apk") }.files.singleOrNull()
+            ?: throw GradleException("Expected exactly one watch APK in ${apks.files}")
+        val target = out.resolve("AnchorwaveWatch.apk")
+        apk.copyTo(target, overwrite = true)
+        val digest = MessageDigest.getInstance("SHA-256")
+        target.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        out.resolve("AnchorwaveWatch.sha256").writeText(digest.digest().joinToString("") { "%02x".format(it) })
+    }
+}
+if (!project.hasProperty("noWear") && findProject(":wear") != null) {
+    androidComponents.onVariants { variant ->
+        if (variant.buildType != "release") return@onVariants
+        val bundle = tasks.register<BundleWearApk>("bundleWearApkRelease") {
+            dependsOn(":wear:assembleRelease")
+            apks.from(rootProject.layout.projectDirectory.dir("wear/build/outputs/apk/release"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
     }
 }
 

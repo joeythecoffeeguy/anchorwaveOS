@@ -35,7 +35,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Shrunk (unused library code dropped; see proguard-rules.pro), so the phone can send it to the watch quickly.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (useReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }

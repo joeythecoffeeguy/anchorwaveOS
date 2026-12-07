@@ -70,6 +70,7 @@ enum class SettingsPageId(
         tr(R.string.recommendations_replay),
     ),
     CAR("car", SettingsRootGroup.CONNECTIONS, tr(R.string.root_car), PrismIcons.Car, tr(R.string.devices_connections), tr(R.string.android_auto)),
+    WATCH("watch", SettingsRootGroup.CONNECTIONS, "Anchorwave for Wear OS", WatchIcon, "", "watch wear os galaxy smartwatch install update"),
     SPEAKERS_TVS_BROWSER(
         "speakers_tvs_browser", SettingsRootGroup.CONNECTIONS, tr(R.string.speakers_tvs_browser), PrismIcons.Cast,
         // And what people call casting ("chromecast", "dlna", "sonos"…).
@@ -205,6 +206,7 @@ val SettingsPageId.index: List<SettingEntry>
         SettingsPageId.DOWNLOADS_DATA -> downloadsDataIndex
         SettingsPageId.RECOMMENDATIONS_HISTORY -> recommendationsHistoryIndex
         SettingsPageId.CAR -> carIndex
+        SettingsPageId.WATCH -> watchIndex
         SettingsPageId.SPEAKERS_TVS_BROWSER -> speakersTvsBrowserIndex
         SettingsPageId.ACCOUNTS_SHARING -> accountsSharingIndex
         SettingsPageId.LANGUAGE_REGION -> languageRegionIndex
@@ -227,6 +229,7 @@ val SettingsPageId.lookKeys: List<String>
         SettingsPageId.DOWNLOADS_DATA -> downloadsDataLookKeys
         SettingsPageId.RECOMMENDATIONS_HISTORY -> recommendationsHistoryLookKeys
         SettingsPageId.CAR -> carLookKeys
+        SettingsPageId.WATCH -> watchLookKeys
         SettingsPageId.SPEAKERS_TVS_BROWSER -> speakersTvsBrowserLookKeys
         SettingsPageId.ACCOUNTS_SHARING -> accountsSharingLookKeys
         SettingsPageId.LANGUAGE_REGION -> languageRegionLookKeys
@@ -252,6 +255,7 @@ val SettingsPageId.oldGroups: Map<String, String>
         SettingsPageId.DOWNLOADS_DATA -> downloadsDataOldGroups
         SettingsPageId.RECOMMENDATIONS_HISTORY -> recommendationsHistoryOldGroups
         SettingsPageId.CAR -> carOldGroups
+        SettingsPageId.WATCH -> watchOldGroups
         SettingsPageId.SPEAKERS_TVS_BROWSER -> speakersTvsBrowserOldGroups
         SettingsPageId.ACCOUNTS_SHARING -> accountsSharingOldGroups
         SettingsPageId.LANGUAGE_REGION -> languageRegionOldGroups
@@ -273,6 +277,7 @@ fun SettingsPageId.value(s: AppSettings, dark: Boolean = true): String = when (t
     SettingsPageId.DOWNLOADS_DATA -> downloadsDataValue(s, dark)
     SettingsPageId.RECOMMENDATIONS_HISTORY -> recommendationsHistoryValue(s, dark)
     SettingsPageId.CAR -> carValue(s, dark)
+    SettingsPageId.WATCH -> watchValue(s, dark)
     SettingsPageId.SPEAKERS_TVS_BROWSER -> speakersTvsBrowserValue(s, dark)
     SettingsPageId.ACCOUNTS_SHARING -> accountsSharingValue(s, dark)
     SettingsPageId.LANGUAGE_REGION -> languageRegionValue(s, dark)
@@ -299,6 +304,7 @@ fun SettingsPageContent(page: SettingsPageId, bottomPadding: Dp, find: String? =
         SettingsPageId.DOWNLOADS_DATA -> DownloadsDataPage(bottomPadding, find, showBack, onSearch)
         SettingsPageId.RECOMMENDATIONS_HISTORY -> RecommendationsHistoryPage(bottomPadding, find, showBack, onSearch)
         SettingsPageId.CAR -> CarPage(bottomPadding, find, showBack, onSearch)
+        SettingsPageId.WATCH -> WatchPage(bottomPadding, find, showBack, onSearch)
         SettingsPageId.SPEAKERS_TVS_BROWSER -> SpeakersTvsBrowserPage(bottomPadding, find, showBack, onSearch)
         SettingsPageId.ACCOUNTS_SHARING -> com.prism.music.ui.screens.AnchorwaveAddPodcastPage(bottomPadding)
         // One untitled card: there is no group to open it at.
