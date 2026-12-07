@@ -17,8 +17,9 @@ object PodcastCategories {
     val fellowships = listOf(
         Fellowship("aa", "AA"),
         Fellowship("na", "NA"),
-        Fellowship("sa", "SA"),
+        Fellowship("sa", "SA, SAA & SLAA"),
         Fellowship("alanon", "Al-Anon & family"),
+        Fellowship("other", "Other fellowships"),
         Fellowship("general", "Recovery in general"),
     )
 
@@ -27,10 +28,11 @@ object PodcastCategories {
     private fun prefs(c: Context) = c.getSharedPreferences("anchorwave_podcast_cat", Context.MODE_PRIVATE)
 
     private val patterns = listOf(
-        "sa" to Regex("sexaholics|sex addict|\\bsa\\b"),
+        "sa" to Regex("sexaholics|sex addict|sex and love addict|\\bsa\\b|\\bsaa\\b|\\bslaa\\b"),
         "na" to Regex("narcotics|\\bna\\b"),
         "aa" to Regex("alcoholics anonymous|\\baa\\b|alcoholic"),
         "alanon" to Regex("al-?anon|alateen|codepend|adult children|\\baca\\b"),
+        "other" to Regex("overeaters|\\boa\\b|marijuana anonymous|gamblers anonymous|food addicts|cocaine anonymous|debtors anonymous"),
     )
 
     /** The fellowship the show's own words point to, else "general". A word in its title counts three times a word in its text. */
