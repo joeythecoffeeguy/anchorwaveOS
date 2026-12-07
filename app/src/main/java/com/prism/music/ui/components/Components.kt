@@ -749,6 +749,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     val talkSaved = talk && talkDriveId in c.anchorwave.downloads.saved.collectAsState().value
     val talkBusy = talk && talkDriveId in c.anchorwave.downloads.busy.collectAsState().value
     val talkReady = talk && talkDriveId in c.anchorwave.ready.collectAsState().value
+    val handout = if (talk) com.prism.music.data.anchorwave.AwHandouts.byTalk.collectAsState().value[talkDriveId] else null
     val guest = (together as? com.prism.music.playback.together.TogetherState.Guest)?.takeIf { !local && !rss }
     fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
 
@@ -794,6 +795,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
         if (song.isEpisode || song.isLive || guest != null || talk || video) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) },
         song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } },
         if (talk || rss) ActionItem(PrismIcons.Tag, "Details & tags", keepOpen = true) { awDetails = true } else null,
+        if (handout != null) ActionItem(PrismIcons.Lyrics, "Open the handout") { nav.go("aw-handout/" + handout.id) } else null,
         if (talkReady) ActionItem(PrismIcons.Lyrics, "Read the transcript") { nav.go("aw-transcript/" + talkDriveId) } else null,
         if (!talk) null else song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }?.let { n -> ActionItem(PrismIcons.Person, "More from $n") { nav.go("aw-speaker/" + android.net.Uri.encode(n)) } },
         if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }

@@ -365,26 +365,46 @@ private fun LinksPage(title: String, sub: String, links: List<Triple<String, Str
     }
 }
 
-/** A brochure, drawn page by page with Android's own PDF reader. */
+/** A brochure from sa.org. */
 @Composable
 private fun PdfPage(index: Int, pad: PaddingValues) {
     val c = LocalContainer.current
     val context = LocalContext.current
     val doc = WomenInSa.brochures.getOrNull(index) ?: return
+    PdfPages(doc.title, doc.kind, "women-$index", "Could not get this from sa.org. Check your connection.", pad, { Credit() }) { WomenInSa.pdf(context, c.http, index) }
+}
+
+/** A talk's handout: the PDF kept beside the recording. */
+@Composable
+fun AnchorwaveHandoutScreen(id: String, bottomPadding: Dp) {
+    val c = LocalContainer.current
+    val context = LocalContext.current
+    val handout = remember(id) { com.prism.music.data.anchorwave.AwHandouts.find(id) }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        PdfPages(handout?.title ?: "Handout", "Handout for this talk", "handout-$id", "Could not get the handout. Check your connection.", PaddingValues(bottom = bottomPadding + 16.dp), {}) {
+            com.prism.music.data.anchorwave.AwHandouts.file(context, c.http, id)
+        }
+    }
+}
+
+/** A PDF, drawn page by page with Android's own reader. [file] fetches it (or finds it already fetched). */
+@Composable
+private fun PdfPages(title: String, sub: String, key: String, failed: String, pad: PaddingValues, credit: @Composable () -> Unit, file: suspend () -> java.io.File) {
+    val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     val lock = remember { Mutex() }
-    val opened by produceState<Result<PdfRenderer>?>(null, index, attempt) {
+    val opened by produceState<Result<PdfRenderer>?>(null, key, attempt) {
         value = null
-        value = runCatching { withContext(Dispatchers.IO) { PdfRenderer(ParcelFileDescriptor.open(WomenInSa.pdf(context, c.http, index), ParcelFileDescriptor.MODE_READ_ONLY)) } }
+        value = runCatching { val f = file(); withContext(Dispatchers.IO) { PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)) } }
     }
     DisposableEffect(opened) { val r = opened?.getOrNull(); onDispose { runCatching { r?.close() } } }
     val width = remember { context.resources.displayMetrics.widthPixels.coerceIn(720, 1440) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
-        item(key = "head") { Header(doc.title, doc.kind) }
+        item(key = "head") { Header(title, sub) }
         val got = opened
         when {
             got == null -> item(key = "wait") { LoadingState(Modifier.fillMaxWidth().padding(40.dp)) }
-            got.isFailure -> item(key = "fail") { ErrorState("Could not get this from sa.org. Check your connection.", Modifier.fillMaxWidth().padding(20.dp)) { attempt++ } }
+            got.isFailure -> item(key = "fail") { ErrorState(failed, Modifier.fillMaxWidth().padding(20.dp)) { attempt++ } }
             else -> {
                 val pdf = got.getOrThrow()
                 items(pdf.pageCount, key = { it }) { n ->
@@ -402,9 +422,9 @@ private fun PdfPage(index: Int, pad: PaddingValues) {
                     }
                     val b = bitmap
                     if (b == null) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).aspectRatio(0.77f).background(Color.White))
-                    else Image(b.asImageBitmap(), "Page ${n + 1} of ${doc.title}", Modifier.fillMaxWidth().padding(vertical = 4.dp), contentScale = ContentScale.FillWidth)
+                    else Image(b.asImageBitmap(), "Page ${n + 1} of $title", Modifier.fillMaxWidth().padding(vertical = 4.dp), contentScale = ContentScale.FillWidth)
                 }
-                item(key = "credit") { Credit() }
+                item(key = "credit") { credit() }
             }
         }
     }

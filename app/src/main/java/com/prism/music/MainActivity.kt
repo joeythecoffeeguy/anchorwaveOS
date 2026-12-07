@@ -530,6 +530,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         LaunchedEffect(Unit) { c.videos.start() }
         LaunchedEffect(Unit) { c.awTags.start() }
         LaunchedEffect(Unit) { com.prism.music.data.anchorwave.AwPush.start(c.app) }
+        LaunchedEffect(Unit) { com.prism.music.data.anchorwave.AwHandouts.load(c.http) }
         LaunchedEffect(Unit) { com.prism.music.data.anchorwave.WearLink.start(c) }
         // The daily update check follows its setting, and a new version shows what's new once.
         LaunchedEffect(Unit) {
@@ -772,6 +773,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("aw-tags") { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveTagsScreen(bottomPadding) } }
                         composable("aw-tag/{name}", listOf(navArgument("name") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveTagScreen(entry.arguments?.getString("name").orEmpty(), bottomPadding) } }
                         composable("aw-speakers") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveSpeakersScreen(bottomPadding) } }
+                        composable("aw-handout/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveHandoutScreen(entry.arguments?.getString("id").orEmpty(), bottomPadding) } }
                         composable("aw-women") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveWomenScreen(bottomPadding) } }
                         composable("aw-women/{page}", listOf(navArgument("page") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveWomenPage(entry.arguments?.getString("page").orEmpty(), bottomPadding) } }
                         composable("aw-videos") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveVideosScreen(bottomPadding) } }
