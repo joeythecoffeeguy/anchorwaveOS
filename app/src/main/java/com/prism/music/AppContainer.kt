@@ -1173,7 +1173,8 @@ class AppContainer(val app: Application) {
      * [com.prism.music.data.podcast.RssGuard]'s client, which holds nothing of YouTube's.
      */
     private fun rssDataSourceFactory(): DataSource.Factory {
-        val feedHttp = OkHttpDataSource.Factory(com.prism.music.data.podcast.RssGuard.audioClient(TestHooks.network))
+        val feedClient = com.prism.music.data.podcast.RssGuard.audioClient(TestHooks.network)
+        val feedHttp = OkHttpDataSource.Factory(feedClient)
             .setUserAgent(com.prism.music.data.podcast.RssGuard.userAgent)
         val cached = CacheDataSource.Factory()
             .setCache(playerCache)
@@ -1184,7 +1185,7 @@ class AppContainer(val app: Application) {
             val link = rssPodcasts.audioUrl(id) ?: throw com.prism.music.data.podcast.RssException(com.prism.music.data.podcast.RssProblem.EPISODE_GONE)
             streamDetails[id] = "Podcast feed" to null
             onStreamResolved?.invoke(id)
-            spec.buildUpon().setUri(link).setKey(id).build()
+            spec.buildUpon().setUri(com.prism.music.data.anchorwave.MediaFireLink.resolve(feedClient, link)).setKey(id).build()
         }
     }
 
