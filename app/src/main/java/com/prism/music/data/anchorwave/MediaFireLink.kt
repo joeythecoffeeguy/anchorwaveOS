@@ -21,12 +21,14 @@ object MediaFireLink {
     fun resolve(http: OkHttpClient, link: String): String {
         val key = feedLink.find(link)?.groupValues?.get(1) ?: return link
         found[key]?.let { (url, at) -> if (System.currentTimeMillis() - at < KEPT_MS) return url }
-        // MediaFire answers with either the file's page or a redirect straight to the file: redirects aren't followed
-        // here, so the recording itself is never read by this lookup.
-        val url = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
-            .newCall(Request.Builder().url("https://www.mediafire.com/file/$key/file").header("User-Agent", BROWSER).build())
+        // MediaFire answers with either the file's page or a redirect straight to the file, and the feed client follows
+        // redirects by itself: when the answer came from the download host, its address is the one wanted and the
+        // recording isn't read here.
+        val url = http.newCall(Request.Builder().url("https://www.mediafire.com/file/$key/file").header("User-Agent", BROWSER).build())
             .execute().use { r ->
+                val at = r.request.url.toString()
                 when {
+                    download.matches(at) -> at
                     r.isRedirect -> r.header("Location")?.takeIf { download.matches(it) }
                     r.isSuccessful -> r.peekBody(2_000_000).string().let { download.find(it)?.value }
                     else -> throw IOException("This talk can't be reached right now (${r.code})")
