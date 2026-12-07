@@ -23,6 +23,9 @@ import java.time.LocalDate
 @Serializable private data class WearNow(val title: String = "", val artist: String = "", val playing: Boolean = false)
 /** The Meeting Room as the watch shows it: the place in line and when the turn ends. No names. */
 @Serializable private data class WearRoom(val live: Boolean = false, val status: String = "", val place: Int = 0, val up: Boolean = false, val passing: Boolean = false, val mod: Boolean = false, val sharing: Boolean = false, val endsAt: Long = 0, val waiting: Int = 0)
+/** A podcast, and something to play, as the watch lists them. The watch plays these itself, over its own connection. */
+@Serializable private data class WearShow(val title: String, val feed: String, val image: String? = null)
+@Serializable private data class WearTrack(val title: String, val sub: String = "", val url: String, val image: String? = null)
 @Serializable private data class WearCheckIn(val day: String, val sober: Boolean? = null, val urges: Int? = null)
 
 object WearLink {
@@ -55,6 +58,25 @@ object WearLink {
         return json.encodeToString(WearNow.serializer(), WearNow(song?.title.orEmpty(), song?.artistText.orEmpty(), c.player.isPlaying.value))
     }
 
+    private fun shows(c: AppContainer): String = json.encodeToString(
+        kotlinx.serialization.builtins.ListSerializer(WearShow.serializer()),
+        c.rssPodcasts.shows.value.map { WearShow(it.title, it.feedUrl, it.image?.takeIf { i -> i.startsWith("https://") }) },
+    )
+
+    /** Today's picks, the same ones the phone shows, with the address each plays from. */
+    private fun picks(c: AppContainer): String {
+        val today = LocalDate.now()
+        val days = c.today.since.value?.let { TodayStore.daysSince(it, today) }
+        val rows = runCatching {
+            TodayPicks.rows(today, c.today.checkIns.value[today], days, c.anchorwave.songs.value, c.rssPodcasts.shows.value, c.awTags, emptyList(), emptySet())
+        }.getOrDefault(emptyList())
+        val tracks = rows.flatMap { it.cards }.map { it.song }.distinctBy { it.id }.take(12).mapNotNull { s ->
+            val url = if (s.isRss) c.rssPodcasts.audioUrl(s.id) else if (AnchorwaveTalks.isTalk(s.id)) c.anchorwave.remoteUri(s.id).toString() else null
+            url?.let { WearTrack(s.title, s.artistText, it, s.thumbnail?.takeIf { t -> t.startsWith("https://") }) }
+        }
+        return json.encodeToString(kotlinx.serialization.builtins.ListSerializer(WearTrack.serializer()), tracks)
+    }
+
     private fun room(c: AppContainer): String {
         val store = c.room.store.value
         val st = store.state
@@ -80,6 +102,8 @@ object WearLink {
         put(c, "/aw/state", state(c))
         put(c, "/aw/now", now(c))
         put(c, "/aw/room", room(c))
+        put(c, "/aw/shows", shows(c))
+        put(c, "/aw/picks", picks(c))
     }
 
     /** Keeps the watch's copy up to date while the app is alive. Does nothing harmful when no watch is paired. */
@@ -96,6 +120,15 @@ object WearLink {
         }
         c.scope.launch {
             c.room.store.collect { put(c, "/aw/room", room(c)) }
+        }
+        c.scope.launch {
+            c.rssPodcasts.shows.debounce(3000).collect {
+                put(c, "/aw/shows", shows(c))
+                put(c, "/aw/picks", picks(c))
+            }
+        }
+        c.scope.launch {
+            combine(c.today.checkIns, c.anchorwave.songs) { _, _ -> Unit }.debounce(3000).collect { put(c, "/aw/picks", picks(c)) }
         }
     }
 

@@ -141,6 +141,9 @@ class AnchorwaveTalks(
         if ((lengths[driveId] ?: 0) > 0) Uri.parse("$base$driveId.mp3")
         else Uri.parse("https://drive.usercontent.google.com/download?id=$driveId&export=download&confirm=t")
 
+    /** Where a talk is on the internet (for the watch, which plays it itself). */
+    fun remoteUri(songId: String): Uri = remoteFor(songId.removePrefix(PREFIX))
+
     /** Where a talk plays from: the copy saved on this phone, else Anchorwave's own copy, else the Drive file. */
     fun uriFor(songId: String): Uri {
         val id = songId.removePrefix(PREFIX)

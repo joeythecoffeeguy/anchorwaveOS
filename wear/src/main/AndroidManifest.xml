@@ -4,6 +4,13 @@
     <uses-feature android:name="android.hardware.type.watch" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Listening on the watch itself, over its own connection. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"
@@ -11,8 +18,15 @@
         android:label="Anchorwave"
         android:theme="@android:style/Theme.DeviceDefault">
 
-        <!-- It works with the phone app: the day count, contacts and meetings come from there. -->
+        <!-- The day count, contacts and meetings come from the phone app; listening works on the watch alone. -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
+
+        <!-- Plays talks and podcasts on the watch itself. -->
+        <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <activity
             android:name=".WatchActivity"

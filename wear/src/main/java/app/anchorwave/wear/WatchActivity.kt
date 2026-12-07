@@ -58,18 +58,16 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-private val Blue = Color(0xFF5B6FE0)
-private val BlueDark = Color(0xFF1D2A55)
-private val Soft = Color(0xFF8FA2FF)
-private val Dim = Color(0xFFB9BDD6)
+private val Blue = AwBlue
+private val BlueDark = AwCard
+private val Soft = Color(0xFF8FB8FF)
+private val Dim = AwDim
 
 private fun buzz(c: Context, ms: Long) {
     runCatching { (c.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)) }
 }
 
-private fun dial(c: Context, number: String, pin: String = "") {
-    runCatching { c.startActivity(Intent(Intent.ACTION_DIAL, WatchStore.dialUri(number, pin)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
+private fun dial(c: Context, number: String, pin: String = "") = callNumber(c, number, pin)
 
 class WatchActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +86,13 @@ class WatchActivity : ComponentActivity() {
                     composable("meetings") { MeetingsScreen() }
                     composable("player") { PlayerScreen() }
                     composable("room") { RoomScreen() }
+                    composable("help") { HelpScreen { nav.navigate(it) } }
+                    composable("listen") { ListenScreen { nav.navigate(it) } }
+                    composable("shows") { ShowsScreen { nav.navigate(it) } }
+                    composable("tracks") { TracksScreen(null) { nav.navigate(it) } }
+                    composable("talks") { TracksScreen({ ctx -> WatchCatalog.talks(ctx) }) { nav.navigate(it) } }
+                    composable("episodes") { TracksScreen({ _ -> Listen.show?.let { WatchCatalog.episodes(it) }.orEmpty() }) { nav.navigate(it) } }
+                    composable("wplayer") { WatchPlayerScreen() }
                 }
             }
         }
@@ -100,36 +105,6 @@ private fun MenuChip(label: String, primary: Boolean = false, onClick: () -> Uni
         onClick = onClick, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.fillMaxWidth(),
         colors = if (primary) ChipDefaults.chipColors(backgroundColor = Blue) else ChipDefaults.chipColors(backgroundColor = BlueDark),
     )
-}
-
-/** The day count and this week's check-ins, then everything else below it. */
-@Composable
-private fun Home(go: (String) -> Unit) {
-    val state by WatchStore.state.collectAsState()
-    val now by WatchStore.now.collectAsState()
-    val room by WatchStore.room.collectAsState()
-    val today = LocalDate.now()
-    val days = WatchStore.days(state, today)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(if (days == null) "ANCHORWAVE" else "DAY", color = Soft, fontSize = 11.sp, letterSpacing = 2.sp)
-                    if (days == null) Text("Set your date in the phone app", color = Dim, fontSize = 13.sp, textAlign = TextAlign.Center)
-                    else Text(days.toString(), fontSize = 52.sp, fontWeight = FontWeight.Bold)
-                    Text((6 downTo 0).joinToString(" ") { if (today.minusDays(it.toLong()).toString() in state.checked) "●" else "○" }, color = Blue, fontSize = 12.sp)
-                }
-            }
-            item { MenuChip(if (today.toString() in state.checked) "✓ Checked in today" else "✓ Check in", primary = true) { go("checkin") } }
-            item { MenuChip("◔ Ride it out") { go("ride") } }
-            item { MenuChip("☎ Call someone") { go("call") } }
-            item { MenuChip("▦ Meetings") { go("meetings") } }
-            item { MenuChip(if (room.live) (if (room.up) "Your turn" else "In a Meeting Room") else "Meeting Room", primary = room.live) { go("room") } }
-            item { MenuChip("◎ Breathe") { go("breathe") } }
-            item { MenuChip(if (now.title.isNotEmpty()) "▶ ${now.title}" else "▶ Player") { go("player") } }
-        }
-        TimeText()
-    }
 }
 
 /** Today's check-in in a few taps: sober today, and how strong the urges were. It is saved on the phone. */
@@ -255,7 +230,7 @@ private fun MeetingsScreen() {
             list.forEachIndexed { i, (m, start) ->
                 item {
                     Chip(
-                        onClick = { dial(c, m.number, m.pin) }, modifier = Modifier.fillMaxWidth(),
+                        onClick = { WeekLog.markMeeting(c); dial(c, m.number, m.pin) }, modifier = Modifier.fillMaxWidth(),
                         colors = if (i == 0) ChipDefaults.chipColors(backgroundColor = Blue) else ChipDefaults.chipColors(backgroundColor = BlueDark),
                         label = { Text(start.format(format)) }, secondaryLabel = { Text(WatchStore.untilText(start, now) + " · tap to call in") },
                     )

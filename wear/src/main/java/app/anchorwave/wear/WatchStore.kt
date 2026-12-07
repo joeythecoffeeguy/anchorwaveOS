@@ -32,6 +32,9 @@ object WatchStore {
     const val STATE = "/aw/state"
     const val NOW = "/aw/now"
     const val ROOM = "/aw/room"
+    const val SHOWS = "/aw/shows"
+    const val PICKS = "/aw/picks"
+    val ALL = setOf(STATE, NOW, ROOM, SHOWS, PICKS)
     private val json = Json { ignoreUnknownKeys = true }
     private val _state = MutableStateFlow(PhoneState())
     val state: StateFlow<PhoneState> = _state
@@ -39,6 +42,12 @@ object WatchStore {
     val now: StateFlow<NowPlaying> = _now
     private val _room = MutableStateFlow(RoomNow())
     val room: StateFlow<RoomNow> = _room
+    private val _shows = MutableStateFlow<List<Show>>(emptyList())
+    /** The podcasts on the phone (kept here, so they can be played with the phone away). */
+    val shows: StateFlow<List<Show>> = _shows
+    private val _picks = MutableStateFlow<List<Track>>(emptyList())
+    /** What the phone picked for today. */
+    val picks: StateFlow<List<Track>> = _picks
     private var loaded = false
 
     private fun prefs(c: Context) = c.getSharedPreferences("anchorwave_watch", Context.MODE_PRIVATE)
@@ -48,6 +57,8 @@ object WatchStore {
         if (!loaded) {
             loaded = true
             runCatching { prefs(c).getString("state", null)?.let { _state.value = json.decodeFromString<PhoneState>(it) } }
+            runCatching { prefs(c).getString("shows", null)?.let { _shows.value = json.decodeFromString<List<Show>>(it) } }
+            runCatching { prefs(c).getString("picks", null)?.let { _picks.value = json.decodeFromString<List<Track>>(it) } }
         }
         return _state.value
     }
@@ -58,6 +69,12 @@ object WatchStore {
                 _state.value = json.decodeFromString<PhoneState>(text)
                 prefs(c).edit().putString("state", text).apply()
                 loaded = true
+            } else if (path == SHOWS) {
+                _shows.value = json.decodeFromString<List<Show>>(text)
+                prefs(c).edit().putString("shows", text).apply()
+            } else if (path == PICKS) {
+                _picks.value = json.decodeFromString<List<Track>>(text)
+                prefs(c).edit().putString("picks", text).apply()
             } else if (path == NOW) _now.value = json.decodeFromString<NowPlaying>(text)
             else if (path == ROOM) {
                 val next = json.decodeFromString<RoomNow>(text)
@@ -77,7 +94,7 @@ object WatchStore {
             val items = Wearable.getDataClient(c).dataItems.await()
             for (item in items) {
                 val path = item.uri.path ?: continue
-                if (path == STATE || path == NOW || path == ROOM) DataMapItem.fromDataItem(item).dataMap.getString("json")?.let { accept(c, path, it) }
+                if (path in ALL) DataMapItem.fromDataItem(item).dataMap.getString("json")?.let { accept(c, path, it) }
             }
             items.release()
         }
@@ -145,7 +162,7 @@ class PhoneListener : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         for (e in events) {
             val path = e.dataItem.uri.path ?: continue
-            if (path != WatchStore.STATE && path != WatchStore.NOW && path != WatchStore.ROOM) continue
+            if (path !in WatchStore.ALL) continue
             DataMapItem.fromDataItem(e.dataItem).dataMap.getString("json")?.let { WatchStore.accept(this, path, it) }
             if (path == WatchStore.STATE) Surfaces.refresh(this)
         }
