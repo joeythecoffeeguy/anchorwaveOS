@@ -219,9 +219,9 @@ internal fun SettingsRootContent(
         item("group:anchorwave") {
             val tile = Color(0xFF3E91FF)
             SettingsGroup("Anchorwave") {
-                RootRow("aw-setup", PrismIcons.CheckCircle, tile, "Notifications and permissions", "Reminders, on-time alarms, background") { onRoute("aw-setup") }
-                RootRow("aw-reminders", PrismIcons.Timer, tile, "Reminders", "Daily check-in and meetings") { onRoute("aw-reminders") }
-                RootRow("aw-updates", PrismIcons.Update, tile, "Updates", "New versions and what changed") { onRoute("aw-updates") }
+                RootRow("aw-setup", AwBellIcon, tile, "Notifications and permissions", "Reminders, on-time alarms, background") { onRoute("aw-setup") }
+                RootRow("aw-reminders", AwAlarmIcon, tile, "Reminders", "Daily check-in and meetings") { onRoute("aw-reminders") }
+                RootRow("aw-updates", AwUpdateIcon, tile, "Updates", "New versions and what changed") { onRoute("aw-updates") }
             }
         }
         // Not `group(...)`: five titled groups would give the root jump chips, and it has its search for that.

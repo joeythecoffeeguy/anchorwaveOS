@@ -67,6 +67,35 @@ val WatchIcon: ImageVector by lazy {
     }.build()
 }
 
+private fun lineIcon(name: String, draw: androidx.compose.ui.graphics.vector.ImageVector.Builder.((androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) -> Unit) -> Unit): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+        val ink = SolidColor(Color.Black)
+        draw { build -> path(stroke = ink, strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = build) }
+    }.build()
+
+/** The Anchorwave group's icons on the Settings root: a bell, an alarm clock, and an arrow into a circle. */
+val AwBellIcon: ImageVector by lazy {
+    lineIcon("AwBell") { line ->
+        line { moveTo(6f, 16.5f); verticalLineTo(11f); arcTo(6f, 6f, 0f, false, true, 18f, 11f); verticalLineTo(16.5f); lineTo(19.5f, 18.5f); horizontalLineTo(4.5f); close() }
+        line { moveTo(10f, 20.5f); arcTo(2f, 2f, 0f, false, false, 14f, 20.5f) }
+    }
+}
+val AwAlarmIcon: ImageVector by lazy {
+    lineIcon("AwAlarm") { line ->
+        line { moveTo(19f, 13f); arcTo(7f, 7f, 0f, true, true, 5f, 13f); arcTo(7f, 7f, 0f, true, true, 19f, 13f); close() }
+        line { moveTo(12f, 9.5f); verticalLineTo(13f); lineTo(14.3f, 14.6f) }
+        line { moveTo(4.5f, 5.5f); lineTo(7f, 3.5f) }
+        line { moveTo(19.5f, 5.5f); lineTo(17f, 3.5f) }
+    }
+}
+val AwUpdateIcon: ImageVector by lazy {
+    lineIcon("AwUpdate") { line ->
+        line { moveTo(20.5f, 12f); arcTo(8.5f, 8.5f, 0f, true, true, 3.5f, 12f); arcTo(8.5f, 8.5f, 0f, true, true, 20.5f, 12f); close() }
+        line { moveTo(12f, 7.5f); verticalLineTo(15.5f) }
+        line { moveTo(8.5f, 12.5f); lineTo(12f, 16f); lineTo(15.5f, 12.5f) }
+    }
+}
+
 private fun statusLine(w: WatchEntry): String = when (w.status) {
     WatchAppStatus.CHECKING -> "Checking…"
     WatchAppStatus.UP_TO_DATE -> "Up to date" + (w.versionName?.let { " · $it" } ?: "")
