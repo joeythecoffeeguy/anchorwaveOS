@@ -64,37 +64,6 @@ private fun LibraryCard(title: String, detail: String, onClick: () -> Unit) {
     }
 }
 
-/** Settings: only what Anchorwave uses. Each line opens one of the existing settings pages. */
-@Composable
-fun AnchorwaveSettingsScreen(bottomPadding: Dp) {
-    val nav = LocalNavigator.current
-    androidx.compose.foundation.rememberScrollState().let { scroll ->
-        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = 16.dp)) {
-            Text("Settings", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 16.dp))
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("No account needed", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("No ads, no tracking. Anchorwave connects to anchorwave.app, to Google Drive for talks stored there, to a podcast’s own server for the podcasts you open, to GitHub only to look for updates, and to YouTube only for Videos.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
-                }
-            }
-            LibraryCard("Notifications and permissions", "Reminders, on-time alarms, background") { nav.go("aw-setup") }
-            LibraryCard("Reminders", "Daily check-in and meetings") { nav.go("aw-reminders") }
-            LibraryCard("Updates", "New versions and what changed") { nav.go("aw-updates") }
-            listOf(
-                Triple("Appearance", "Theme and colors", "appearance"),
-                Triple("Playback and sound", "Speed, crossfade, volume", "sound"),
-                Triple("Controls", "Swipes, taps and buttons", "controls"),
-                Triple("Downloads and storage", "Talks kept on this phone", "downloads"),
-                Triple("Language", "Language and region", "language"),
-                Triple("About and licences", "Open source, backup", "about"),
-            ).forEach { (title, detail, key) -> LibraryCard(title, detail) { nav.go(Routes.settings(key)) } }
-            LibraryCard("More settings", "All pages, with search: Looks, Player, Car and more") { nav.go(Routes.settings("all")) }
-            androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = bottomPadding + 16.dp))
-        }
-    }
-}
-
-
 /** Library → Downloads: the talks saved on this phone. */
 @Composable
 fun AnchorwaveDownloadsScreen(bottomPadding: Dp) {

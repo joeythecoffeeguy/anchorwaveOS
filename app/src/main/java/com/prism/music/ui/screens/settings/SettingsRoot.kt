@@ -215,6 +215,15 @@ internal fun SettingsRootContent(
                 onChange = onSmoothScrolling,
             )
         }
+        // Anchorwave's own pages (they were a separate list before; the Settings tab is this one screen now).
+        item("group:anchorwave") {
+            val tile = Color(0xFF3E91FF)
+            SettingsGroup("Anchorwave") {
+                RootRow("aw-setup", PrismIcons.CheckCircle, tile, "Notifications and permissions", "Reminders, on-time alarms, background") { onRoute("aw-setup") }
+                RootRow("aw-reminders", PrismIcons.Timer, tile, "Reminders", "Daily check-in and meetings") { onRoute("aw-reminders") }
+                RootRow("aw-updates", PrismIcons.Update, tile, "Updates", "New versions and what changed") { onRoute("aw-updates") }
+            }
+        }
         // Not `group(...)`: five titled groups would give the root jump chips, and it has its search for that.
         SettingsMap.groups.forEachIndexed { i, (group, pages) ->
             item("group:" + group.name) {
