@@ -41,6 +41,8 @@ class AnchorwaveTalks(
         val title: String,
         val year: Int? = null,
         val location: String? = null,
+        /** The talk's cover: a picture made to fit its title, kept on anchorwave.app. */
+        val image: String? = null,
     )
 
     enum class State { LOADING, READY, FAILED }
@@ -131,7 +133,9 @@ class AnchorwaveTalks(
                 artists = e.speaker?.let { listOf(ArtistRef(it)) } ?: emptyList(),
                 album = e.year?.let { AlbumRef(it.toString()) },
                 durationSec = lengths[e.id] ?: 0,
-                thumbnail = TILE_PREFIX + initialsOf(e.speaker ?: e.title) + "/" + colourOf(e.speaker ?: e.title),
+                // Its own picture when the list names one; else the tile the app draws (the speaker's initials).
+                thumbnail = e.image?.takeIf { it.startsWith("https://anchorwave.app/") }
+                    ?: (TILE_PREFIX + initialsOf(e.speaker ?: e.title) + "/" + colourOf(e.speaker ?: e.title)),
             )
         }
         _state.value = State.READY

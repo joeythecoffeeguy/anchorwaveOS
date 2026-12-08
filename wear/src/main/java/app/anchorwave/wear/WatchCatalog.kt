@@ -24,7 +24,7 @@ import java.net.URL
  */
 object WatchCatalog {
     private val json = Json { ignoreUnknownKeys = true }
-    @Serializable private data class Entry(val id: String, val number: Int? = null, val speaker: String? = null, val title: String, val year: Int? = null)
+    @Serializable private data class Entry(val id: String, val number: Int? = null, val speaker: String? = null, val title: String, val year: Int? = null, val image: String? = null)
 
     private fun open(address: String): HttpURLConnection = (URL(address).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
@@ -57,7 +57,7 @@ object WatchCatalog {
                 Track(
                     title = listOfNotNull(e.speaker, e.title).joinToString(": ").ifBlank { "Talk" }, sub = listOfNotNull(e.number?.let { "No. $it" }, e.year?.toString()).joinToString(" · "),
                     url = if (e.id in own) "$base${e.id}.mp3" else "https://drive.usercontent.google.com/download?id=${e.id}&export=download&confirm=t",
-                    image = cover(e.id),
+                    image = e.image?.takeIf { it.startsWith("https://anchorwave.app/") } ?: cover(e.id),
                 )
             }
         }.getOrNull()
