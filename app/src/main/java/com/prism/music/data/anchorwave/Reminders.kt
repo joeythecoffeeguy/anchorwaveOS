@@ -22,6 +22,8 @@ import java.time.ZonedDateTime
 object Reminders {
     private const val CHANNEL = "reminders"
     private const val LEAD_MINUTES = 10L
+    /** The kind of a "My Motivations" reminder: one a day for each reason that has a time. */
+    const val MOTIVATION = "motivation"
     private fun prefs(c: Context) = c.getSharedPreferences("anchorwave_reminders", Context.MODE_PRIVATE)
 
     data class Settings(val dailyOn: Boolean, val hour: Int, val minute: Int, val meetingsOn: Boolean, val picked: Set<String>)
@@ -52,6 +54,11 @@ object Reminders {
         // Everything we may have set before is cancelled, then set again as the settings say.
         alarms.cancel(pending(c, "checkin", "daily"))
         (s.picked + all.map { it.id }).forEach { alarms.cancel(pending(c, "meeting", it)) }
+        // My Motivations: each reason may ask for a daily reminder. The ones set last time are remembered so that a
+        // reason that was deleted (or had its bell switched off) is cancelled too.
+        val reasons = (c.applicationContext as? com.prism.music.PrismApp)?.container?.motivations?.list?.value.orEmpty().filter { it.remindAt != null }
+        (prefs(c).getStringSet("motivation_ids", emptySet()).orEmpty() + reasons.map { it.id }).forEach { alarms.cancel(pending(c, MOTIVATION, it)) }
+        prefs(c).edit().putStringSet("motivation_ids", reasons.map { it.id }.toSet()).apply()
         fun set(at: ZonedDateTime, kind: String, id: String) {
             // At the exact minute when the phone allows it (see the setup screen), else as close as Android will give.
             val exact = android.os.Build.VERSION.SDK_INT < 31 || runCatching { alarms.canScheduleExactAlarms() }.getOrDefault(false)
@@ -65,6 +72,12 @@ object Reminders {
             if (!at.isAfter(now)) at = at.plusDays(1)
             set(at, "checkin", "daily")
         }
+        reasons.forEach { m ->
+            val minutes = (m.remindAt ?: return@forEach).coerceIn(0, 24 * 60 - 1)
+            var at = now.with(LocalTime.of(minutes / 60, minutes % 60))
+            if (!at.isAfter(now)) at = at.plusDays(1)
+            set(at, MOTIVATION, m.id)
+        }
         if (s.meetingsOn) all.filter { it.id in s.picked }.forEach { m ->
             MeetingsRepo.nextStart(m, now.plusMinutes(LEAD_MINUTES))?.let { set(it.minusMinutes(LEAD_MINUTES), "meeting", m.id) }
         }
@@ -76,6 +89,12 @@ object Reminders {
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply { lockscreenVisibility = android.app.Notification.VISIBILITY_SECRET })
         val open = PendingIntent.getActivity(c, 1, c.packageManager.getLaunchIntentForPackage(c.packageName), PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(com.prism.music.R.drawable.ic_notification).setContentIntent(open).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_SECRET)
+        if (kind == MOTIVATION) {
+            // Never the reason itself: a notification can be read by anyone who sees the phone.
+            b.setContentTitle("A reminder from you").setContentText("Open Anchorwave to read it.")
+            NotificationManagerCompat.from(c).notify(MOTIVATION.hashCode(), b.build())
+            return
+        }
         if (kind == "checkin") {
             b.setContentTitle("A quiet moment").setContentText("Time for today’s check-in.")
         } else if (meeting != null) {

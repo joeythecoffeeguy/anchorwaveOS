@@ -783,7 +783,12 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable("aw-reminders") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveRemindersScreen(bottomPadding) } }
                         composable("aw-update") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveUpdateScreen() } }
                         composable("aw-updates") { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.AnchorwaveUpdatesSettingsScreen() } }
-                        composable("aw-whatsnew") { com.prism.music.ui.screens.AnchorwaveWhatsNewScreen(onDone = { com.prism.music.data.anchorwave.WhatsNew.markSeen(c.app, com.prism.music.BuildConfig.VERSION_CODE); navController.popBackStack() }) }
+                        composable("aw-journal") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveJournalScreen(bottomPadding) } }
+                        composable("aw-journal-list/{shelf}", listOf(navArgument("shelf") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveJournalListScreen(entry.arguments?.getString("shelf").orEmpty(), bottomPadding) } }
+                        composable("aw-journal-calendar") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveJournalCalendarScreen(bottomPadding) } }
+                        composable("aw-entry/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry -> ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveEntryScreen(entry.arguments?.getString("id").orEmpty(), bottomPadding) } }
+                        composable("aw-motivations") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveMotivationsScreen(bottomPadding) } }
+                        composable("aw-whatsnew") { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveWhatsNewScreen(onDone = { com.prism.music.data.anchorwave.WhatsNew.markSeen(c.app, com.prism.music.BuildConfig.VERSION_CODE); navController.popBackStack() }) } }
                         composable(Routes.TODAY) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveTodayScreen(bottomPadding) } }
                         composable(Routes.HOME) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.AnchorwaveHomeScreen(bottomPadding) } }
                         composable(Routes.SEARCH) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.AnchorwaveSearchScreen(bottomPadding) } }

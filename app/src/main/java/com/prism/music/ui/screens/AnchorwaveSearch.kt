@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -51,8 +52,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -102,7 +101,7 @@ fun TopicTile(topic: Topic, modifier: Modifier = Modifier, count: Int? = null, o
 private fun SectionHeader(title: String, onMore: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().then(if (onMore != null) Modifier.clickable(onClick = onMore) else Modifier).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-        if (onMore != null) Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onMore != null) Icon(PrismIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -207,7 +206,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
             onValueChange = { query = it; if (it.isBlank()) chip = 0 },
             singleLine = true,
             placeholder = { Text("Talks, speakers, topics, podcasts, videos") },
-            trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = ""; chip = 0 }) { Text("✕", modifier = Modifier.semantics { contentDescription = "Clear search" }) } },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = ""; chip = 0 }) { Icon(PrismIcons.Close, "Clear search", modifier = Modifier.size(18.dp)) } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { saveRecent(query) }),
             shape = RoundedCornerShape(28.dp),
@@ -320,7 +319,7 @@ fun AnchorwaveSearchScreen(bottomPadding: Dp) {
                                         showHits.isNotEmpty() -> showHits[0].episodes.take(30).map { it.song(showHits[0]) }
                                         else -> found.take(1)
                                     }
-                                    if (playable.isNotEmpty()) Button(onClick = { saveRecent(query); c.player.playQueue(playable, 0, source) }, shape = CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) { Text("▶", fontSize = 16.sp, modifier = Modifier.semantics { contentDescription = "Play all results" }) }
+                                    if (playable.isNotEmpty()) Button(onClick = { saveRecent(query); c.player.playQueue(playable, 0, source) }, shape = CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) { Icon(PrismIcons.Play, "Play all results", modifier = Modifier.size(20.dp)) }
                                 }
                             }
                         }

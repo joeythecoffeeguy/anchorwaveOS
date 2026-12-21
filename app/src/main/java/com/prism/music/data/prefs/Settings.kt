@@ -1018,7 +1018,9 @@ enum class MenuAction(val group: MenuGroup, val fromPlayer: Boolean = false, val
     CANVAS_VIDEO(MenuGroup.PLAYING),
     CANVAS_USE(MenuGroup.PLAYING), CANVAS_NOT_THIS_VIDEO(MenuGroup.PLAYING),
     SAVE_ANIMATED_COVER(MenuGroup.PLAYING),
-    STATS(MenuGroup.HELP), MARK_STUTTER(MenuGroup.HELP);
+    STATS(MenuGroup.HELP), MARK_STUTTER(MenuGroup.HELP),
+    /** Anchorwave, for a talk: a note at this moment, and the talk's summary. */
+    NOTE_HERE(MenuGroup.SONG), TALK_SUMMARY(MenuGroup.SONG);
 
     companion object {
         /** The tiles as the menu always had them. */
@@ -1324,11 +1326,13 @@ enum class PlayerButton(val label: String) {
     LYRICS(tr(R.string.lyrics)), VIDEO(tr(R.string.video)), QUEUE(tr(R.string.up_next)), OUTPUT(tr(R.string.play_on)), SLEEP(tr(R.string.sleep_timer)), LIKE(tr(R.string.widget_like)),
     DISLIKE(tr(R.string.not_for_me)), ADD_TO_PLAYLIST(tr(R.string.add_to_playlist)), SHARE(tr(R.string.share)), SING(tr(R.string.sing)), DJ(tr(R.string.dj_mode)),
     EQUALIZER(tr(R.string.equalizer)), DOWNLOAD(tr(R.string.download)), RADIO(tr(R.string.start_radio)), SPEED(tr(R.string.speed)),
-    TRANSCRIPT("Transcript"), SUMMARY("Summary");
+    TRANSCRIPT("Transcript"), SUMMARY("Summary"),
+    /** Anchorwave: the notes on the talk that is playing. */
+    NOTES("Notes");
 
     companion object {
         /** As 1.7 had it: lyrics, the music video and the queue. */
-        val DEFAULT = listOf(TRANSCRIPT, SUMMARY, SPEED, SLEEP, DOWNLOAD, QUEUE)
+        val DEFAULT = listOf(NOTES, TRANSCRIPT, SPEED, SLEEP, DOWNLOAD, QUEUE)
         const val MIN = 3
         const val MAX = 6
     }
@@ -2351,7 +2355,7 @@ class SettingsRepository(
         val vinylTonearm = booleanPreferencesKey("vinyl_tonearm")
         val vinylTonearmStyle = stringPreferencesKey("vinyl_tonearm_style")
         val playerDeck = stringPreferencesKey("player_deck")
-        val playerButtons = stringPreferencesKey("player_buttons_aw")
+        val playerButtons = stringPreferencesKey("player_buttons_aw2") // aw2: Notes joined the row, so the row starts again from the new default once
         val sessionButtons = stringPreferencesKey("session_buttons")
         val scrubberColor = stringPreferencesKey("scrubber_color")
         val playerTitleAlign = stringPreferencesKey("player_title_align")

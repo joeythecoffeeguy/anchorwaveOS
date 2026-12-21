@@ -87,7 +87,7 @@ fun AnchorwaveDownloadsScreen(bottomPadding: Dp) {
         )
         if (mine.isEmpty()) {
             Text(
-                "Tap the ⋯ on any talk, then Download, to keep it for listening without a connection.",
+                "Open a talk's menu (the three dots), then Download, to keep it for listening without a connection.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(20.dp),
             )

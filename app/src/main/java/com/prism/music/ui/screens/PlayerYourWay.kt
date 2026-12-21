@@ -414,6 +414,7 @@ fun buttonIcon(b: PlayerButton): ImageVector = when (b) {
     PlayerButton.SPEED -> PrismIcons.Speed
     PlayerButton.TRANSCRIPT -> PrismIcons.Lyrics
     PlayerButton.SUMMARY -> PrismIcons.Info
+    PlayerButton.NOTES -> PrismIcons.Note
 }
 
 internal fun sessionIcon(b: SessionButton): ImageVector = when (b) {

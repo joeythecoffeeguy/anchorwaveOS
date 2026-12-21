@@ -29,6 +29,8 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +64,7 @@ import kotlinx.coroutines.launch
 
 private fun tagRoute(name: String) = "aw-tag/" + android.net.Uri.encode(name)
 
-/** One tag: smart ones (made by AI and rules) are outlined, the listener's own are filled. [onRemove] shows a ✕. */
+/** One tag: smart ones (made by AI and rules) are outlined, the listener's own are filled. [onRemove] shows a close mark. */
 @Composable
 private fun TagChip(label: String, mine: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
@@ -70,13 +72,17 @@ private fun TagChip(label: String, mine: Boolean, onClick: () -> Unit, onRemove:
         Modifier.clip(RoundedCornerShape(18.dp)).background(if (mine) scheme.primary else scheme.primaryContainer.copy(alpha = 0.55f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            (if (mine) "★ " else "✨ ") + label, color = if (mine) scheme.onPrimary else scheme.onPrimaryContainer, fontSize = 14.sp,
-            modifier = Modifier.clickable(onClick = onClick).padding(start = 12.dp, end = if (onRemove == null) 12.dp else 4.dp, top = 7.dp, bottom = 7.dp),
-        )
-        if (onRemove != null) Text(
-            "✕", color = if (mine) scheme.onPrimary else scheme.onPrimaryContainer, fontSize = 13.sp,
-            modifier = Modifier.clickable(onClick = onRemove).padding(start = 4.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+        val ink = if (mine) scheme.onPrimary else scheme.onPrimaryContainer
+        Row(
+            Modifier.clickable(onClick = onClick).padding(start = 12.dp, end = if (onRemove == null) 12.dp else 4.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(if (mine) PrismIcons.Star else PrismIcons.Sparkle, if (mine) "Your tag" else "Made by AI", tint = ink, modifier = Modifier.size(14.dp))
+            Text(label, color = ink, fontSize = 14.sp)
+        }
+        if (onRemove != null) Icon(
+            PrismIcons.Close, "Remove $label", tint = ink,
+            modifier = Modifier.clickable(onClick = onRemove).padding(start = 4.dp, end = 12.dp, top = 7.dp, bottom = 7.dp).size(14.dp),
         )
     }
 }
@@ -112,12 +118,12 @@ fun TalkDetailsSheet(song: Song, onDismiss: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 smart.forEach { t -> TagChip(t, mine = false, onClick = { onDismiss(); nav.go(tagRoute(t)) }, onRemove = { c.awTags.hide(song, t) }) }
                 mine.forEach { t -> TagChip(t, mine = true, onClick = { onDismiss(); nav.go(Routes.tag(t)) }, onRemove = { scope.launch { c.tags.remove(t, listOf(song.id)) } }) }
-                FilterChip(selected = false, onClick = { tagging = true }, label = { Text("＋ Add your own") })
+                FilterChip(selected = false, onClick = { tagging = true }, label = { Text("Add your own") }, leadingIcon = { Icon(PrismIcons.Add, null, modifier = Modifier.size(16.dp)) })
             }
             if (smart.isEmpty() && mine.isEmpty()) Text("No tags yet. The title doesn't say enough to tag it. Once it has a transcript it may get some.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (hiddenCount > 0) TextButton(onClick = { c.awTags.unhideAll(song) }) { Text("Show $hiddenCount hidden") }
             Text(
-                "✨ tags are made by AI and simple rules from the title. Tap ✕ to hide one just for you. Your own tags (★) stay on this phone.",
+                "Tags with a sparkle are made by AI and simple rules from the title. Tap the cross on one to hide it just for you. Your own tags, marked with a star, stay on this phone.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -167,9 +173,9 @@ fun AnchorwaveTagsScreen(bottomPadding: Dp) {
                 }
             } else {
                 val list = mine.filter { q.isEmpty() || q in it.tag.lowercase() }
-                if (list.isEmpty()) Text("You haven't added any tags yet. Open a talk's ⋯ menu, then Details & tags.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
+                if (list.isEmpty()) Text("You haven't added any tags yet. Open a talk's menu (the three dots), then Details & tags.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp)) {
-                    list.forEach { t -> FilterChip(selected = false, onClick = { nav.go(Routes.tag(t.tag)) }, label = { Text("★ ${t.tag}  ${t.songs}") }) }
+                    list.forEach { t -> FilterChip(selected = false, onClick = { nav.go(Routes.tag(t.tag)) }, label = { Text("${t.tag}  ${t.songs}") }, leadingIcon = { Icon(PrismIcons.Star, null, modifier = Modifier.size(16.dp)) }) }
                 }
             }
             Spacer(Modifier.padding(bottom = bottomPadding + 16.dp))
@@ -225,8 +231,8 @@ fun AnchorwaveTagScreen(name: String, bottomPadding: Dp) {
                         listOf("All", "Talks", "Podcasts").forEachIndexed { i, t -> FilterChip(selected = kind == i, onClick = { kind = i }, label = { Text(t) }) }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        extra.forEach { t -> FilterChip(selected = true, onClick = { extra = extra - t }, label = { Text("$t ✕") }) }
-                        narrowing.forEach { t -> FilterChip(selected = false, onClick = { extra = extra + t }, label = { Text("＋ $t") }) }
+                        extra.forEach { t -> FilterChip(selected = true, onClick = { extra = extra - t }, label = { Text(t) }, trailingIcon = { Icon(PrismIcons.Close, "Remove", modifier = Modifier.size(16.dp)) }) }
+                        narrowing.forEach { t -> FilterChip(selected = false, onClick = { extra = extra + t }, label = { Text(t) }, leadingIcon = { Icon(PrismIcons.Add, null, modifier = Modifier.size(16.dp)) }) }
                     }
                 }
             }

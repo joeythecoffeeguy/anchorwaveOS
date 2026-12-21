@@ -119,14 +119,16 @@ private fun recordingOf(section: WomenInSa.Section): Song? {
     }
 }
 
-/** A row in Today's look: a coloured square with a mark, a title and a line under it. */
+/** A row in Today's look: a coloured square with a mark (an icon, or a short text such as "20"), a title and a line under it. */
 @Composable
-private fun WomenRow(mark: String, color: Color, title: String, detail: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun WomenRow(mark: Any, color: Color, title: String, detail: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).clickable(onClick = onClick).height(58.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(58.dp).background(color), contentAlignment = Alignment.Center) { Text(mark, color = Color.White, fontSize = 20.sp) }
+        Box(Modifier.size(58.dp).background(color), contentAlignment = Alignment.Center) {
+            if (mark is androidx.compose.ui.graphics.vector.ImageVector) Icon(mark, null, tint = Color.White, modifier = Modifier.size(24.dp)) else Text(mark.toString(), color = Color.White, fontSize = 20.sp)
+        }
         Column(Modifier.padding(horizontal = 10.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -157,14 +159,14 @@ fun AnchorwaveWomenScreen(bottomPadding: Dp) {
     val current by c.player.currentSong.collectAsState()
     val (packet, essay) = recordings()
     val tiles = listOf(
-        listOf("▶", ROSE, "Welcome", "Introduction video", "video"),
+        listOf(PrismIcons.PlayCircle, ROSE, "Welcome", "Introduction video", "video"),
         listOf("?", VIOLET, "Am I a sexaholic?", "Listen and read", "section:ami"),
         listOf("20", BLUE, "Twenty Questions", "Private, on this phone", "questions"),
-        listOf("▦", GREEN, "Meetings", "Mixed and women’s", "meetings"),
-        listOf("✦", AMBER, "Finding a sponsor", "Listen and read", "section:sponsor"),
-        listOf("≡", SLATE, "Reading", "Brochures and scripts", "reading"),
-        listOf("▤", VIOLET, "Literature", "The books SA uses", "literature"),
-        listOf("☎", GREEN, "Contact SA", "Phone and email", "contact"),
+        listOf(PrismIcons.Calendar, GREEN, "Meetings", "Mixed and women’s", "meetings"),
+        listOf(PrismIcons.Sparkle, AMBER, "Finding a sponsor", "Listen and read", "section:sponsor"),
+        listOf(PrismIcons.Note, SLATE, "Reading", "Brochures and scripts", "reading"),
+        listOf(PrismIcons.Book, VIOLET, "Literature", "The books SA uses", "literature"),
+        listOf(PrismIcons.Call, GREEN, "Contact SA", "Phone and email", "contact"),
     )
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
@@ -172,7 +174,7 @@ fun AnchorwaveWomenScreen(bottomPadding: Dp) {
             tiles.chunked(2).forEachIndexed { i, pair ->
                 item(key = "tiles$i") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { t -> WomenRow(t[0] as String, t[1] as Color, t[2] as String, t[3] as String, Modifier.weight(1f)) { nav.go(page(t[4] as String)) } }
+                        pair.forEach { t -> WomenRow(t[0], t[1] as Color, t[2] as String, t[3] as String, Modifier.weight(1f)) { nav.go(page(t[4] as String)) } }
                     }
                 }
             }
@@ -198,12 +200,12 @@ fun AnchorwaveWomenPage(name: String, bottomPadding: Dp) {
             name == "questions" -> QuestionsPage(pad)
             name == "meetings" -> MeetingsPage(pad)
             name == "reading" -> ReadingPage(pad)
-            name == "literature" -> LinksPage("Literature", "The books SA uses. Each opens the publisher’s own page in your browser.", WomenInSa.literature.map { Triple("▤", it.title, it.url) }, pad)
+            name == "literature" -> LinksPage("Literature", "The books SA uses. Each opens the publisher’s own page in your browser.", WomenInSa.literature.map { Triple(PrismIcons.Book, it.title, it.url) }, pad)
             name == "contact" -> LinksPage(
                 "Contact SA", "SA’s International Central Office. Monday to Friday, 8:00am to 4:00pm, US Central Time.",
                 listOf(
-                    Triple("☎", "Call +1 615-370-6062", "tel:" + WomenInSa.PHONE), Triple("☎", "Call toll-free 866-424-8777 (USA and Canada)", "tel:" + WomenInSa.TOLL_FREE),
-                    Triple("✉", "Email " + WomenInSa.EMAIL, "mailto:" + WomenInSa.EMAIL), Triple("▦", "Find a meeting on sa.org", WomenInSa.MEETINGS), Triple("↗", "Open sa.org/women", WomenInSa.PAGE),
+                    Triple(PrismIcons.Call, "Call +1 615-370-6062", "tel:" + WomenInSa.PHONE), Triple(PrismIcons.Call, "Call toll-free 866-424-8777 (USA and Canada)", "tel:" + WomenInSa.TOLL_FREE),
+                    Triple(PrismIcons.Mail, "Email " + WomenInSa.EMAIL, "mailto:" + WomenInSa.EMAIL), Triple(PrismIcons.Calendar, "Find a meeting on sa.org", WomenInSa.MEETINGS), Triple(PrismIcons.OpenInNew, "Open sa.org/women", WomenInSa.PAGE),
                 ), pad,
             )
             name.startsWith("read:") -> {
@@ -227,7 +229,7 @@ private fun TwentyLink() {
 private fun BrochureLink(index: Int) {
     val nav = LocalNavigator.current
     val doc = WomenInSa.brochures[index]
-    WomenRow("≡", SLATE, doc.title, doc.kind, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { nav.go(page("pdf:$index")) }
+    WomenRow(PrismIcons.Note, SLATE, doc.title, doc.kind, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { nav.go(page("pdf:$index")) }
 }
 
 /** The words of a page from sa.org, with its recording on top when it has one. */
@@ -321,10 +323,13 @@ private fun MeetingsPage(pad: PaddingValues) {
             item(key = "s-" + section.audioFile) {
                 Column {
                     if (song != null) SongRow(song, playing = current?.id == song.id, showAlbum = false) { c.player.playTapped(list, list.indexOf(song), SOURCE) }
-                    if (section.read != null) Text(
-                        "Read along →", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(8.dp)).clickable { nav.go(page("read:" + section.read)) }.padding(horizontal = 8.dp, vertical = 6.dp),
-                    )
+                    if (section.read != null) Row(
+                        Modifier.padding(start = 12.dp).clip(RoundedCornerShape(8.dp)).clickable { nav.go(page("read:" + section.read)) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("Read along", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Icon(PrismIcons.ArrowForward, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }
@@ -344,15 +349,15 @@ private fun ReadingPage(pad: PaddingValues) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item(key = "head") { Header("Reading", "Each one opens here, inside the app.") }
         item(key = "h1") { SectionHeader("Brochures") }
-        itemsIndexed(WomenInSa.brochures) { i, d -> WomenRow("≡", SLATE, d.title, d.kind, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { nav.go(page("pdf:$i")) } }
+        itemsIndexed(WomenInSa.brochures) { i, d -> WomenRow(PrismIcons.Note, SLATE, d.title, d.kind, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { nav.go(page("pdf:$i")) } }
         item(key = "h2") { SectionHeader("Scripts of the recordings") }
-        itemsIndexed(WomenInSa.scripts) { i, d -> WomenRow("¶", VIOLET, d.title, d.kind, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { nav.go(page("script:$i")) } }
+        itemsIndexed(WomenInSa.scripts) { i, d -> WomenRow(PrismIcons.Note, VIOLET, d.title, d.kind, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { nav.go(page("script:$i")) } }
         item(key = "credit") { Credit("From sa.org. © Sexaholics Anonymous Inc. Brochures come from sa.org; the scripts are Google documents SA links to, so opening one connects your phone to Google.") }
     }
 }
 
 @Composable
-private fun LinksPage(title: String, sub: String, links: List<Triple<String, String, String>>, pad: PaddingValues) {
+private fun LinksPage(title: String, sub: String, links: List<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, String>>, pad: PaddingValues) {
     val context = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item(key = "head") { Header(title, sub) }

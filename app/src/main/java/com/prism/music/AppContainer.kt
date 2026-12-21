@@ -545,6 +545,8 @@ class AppContainer(val app: Application) {
     val contacts by lazy { com.prism.music.data.anchorwave.TrustedContacts(app) }
     /** Today: the sobriety date and check-ins, kept on this phone. */
     val today by lazy { com.prism.music.data.anchorwave.TodayStore(app) }
+    val journal by lazy { com.prism.music.data.anchorwave.JournalStore(app) }
+    val motivations by lazy { com.prism.music.data.anchorwave.MotivationStore(app) }
     /** Anchorwave's talks, read from anchorwave.app. */
     val anchorwave by lazy { com.prism.music.data.anchorwave.AnchorwaveTalks(app, http, scope).also { it.start() } }
     /** Smart tags for talks and podcast episodes (made on anchorwave.app), and the ones a listener hides. */

@@ -44,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,7 +104,7 @@ fun MeetingRoomCard() {
     val inRoom = store.session != null
     Surface(shape = RoundedCornerShape(24.dp), color = BlueSoft, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable { nav.go("aw-room") }) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp).background(Blue, CircleShape), contentAlignment = Alignment.Center) { Text("◔", color = Color.White, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Timer" }) }
+            Box(Modifier.size(44.dp).background(Blue, CircleShape), contentAlignment = Alignment.Center) { Icon(PrismIcons.Timer, "Timer", tint = Color.White, modifier = Modifier.size(24.dp)) }
             Column(Modifier.weight(1f)) {
                 Text(if (inRoom) "Open your room" else "Meeting Room", color = OnBlueSoft, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (inRoom) "Room ${store.session?.code}" else "Whose turn it is and the time left, while your meeting runs", color = OnBlueSoft.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 16.sp)
@@ -155,7 +156,7 @@ private fun TopBar(title: String, sub: String? = null, onBack: () -> Unit, menu:
         }
         if (menu != null) {
             Box {
-                IconButton(onClick = { open = true }) { Text("⋮", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "More" }) }
+                IconButton(onClick = { open = true }) { Icon(PrismIcons.MoreVertical, "More") }
                 DropdownMenu(open, { open = false }) { menu { open = false } }
             }
         }
@@ -325,7 +326,7 @@ private fun RoomView(room: MeetingRoomClient, state: RoomState, skew: Long, offl
         if (mod) item { ModControls(room, state) }
         item { Text(if (mod) "ORDER" else "WAITING", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) }
         val next = state.queue.firstOrNull { !it.passing }
-        if (state.queue.isEmpty()) item { Text(if (state.started) "Everyone waiting has had a turn." else "Nobody has joined yet. Share the link from the menu (⋮), or tell callers the code.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp)) }
+        if (state.queue.isEmpty()) item { Text(if (state.started) "Everyone waiting has had a turn." else "Nobody has joined yet. Share the link from the menu (the three dots), or tell callers the code.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp)) }
         items(state.queue.size, key = { state.queue[it].pid }) { i -> PersonRow(room, state.queue[i], i, state.queue.size, mine = state.queue[i].pid == me, next = next?.pid == state.queue[i].pid, mod = mod) }
     }
     confirm?.let { which ->
@@ -377,7 +378,7 @@ private fun PersonRow(room: MeetingRoomClient, p: RoomPerson, index: Int, count:
             if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = if (mine) OnBlueSoft.copy(alpha = .7f) else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (mod) Box {
-            Text("⋮", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = "Options for ${p.name}" })
+            Icon(PrismIcons.MoreVertical, "Options for ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
             DropdownMenu(open, { open = false }) {
                 if (index > 0) DropdownMenuItem(text = { Text("Move to top") }, onClick = { open = false; room.move(p.pid, 0) })
                 if (index < count - 1) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; room.move(p.pid, index + 1) })

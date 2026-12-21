@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,7 +65,7 @@ internal fun speakerTint(name: String) = SpeakerTints[(name.hashCode() and 0x7ff
 internal fun SectionTitle(title: String, onMore: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().then(if (onMore != null) Modifier.clickable(onClick = onMore) else Modifier).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-        if (onMore != null) Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onMore != null) Icon(PrismIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -79,10 +80,10 @@ private fun TalkCard(song: Song, subtitle: String? = null, onClick: () -> Unit) 
 }
 
 @Composable
-private fun Shortcut(title: String, mark: String, modifier: Modifier, onClick: () -> Unit) {
+private fun Shortcut(title: String, mark: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), modifier = modifier.clickable(onClick = onClick)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { Text(mark, fontSize = 16.sp) }
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { Icon(mark, null, modifier = Modifier.size(18.dp)) }
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, lineHeight = 17.sp)
         }
     }
@@ -144,14 +145,14 @@ fun AnchorwaveHomeScreen(bottomPadding: Dp) {
                 item {
                     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Shortcut("Favourite talks", "♥", Modifier.weight(1f)) { nav.go(Routes.liked()) }
-                            Shortcut("Downloads", "⤓", Modifier.weight(1f)) { nav.go("aw-downloads") }
+                            Shortcut("Favourite talks", PrismIcons.Heart, Modifier.weight(1f)) { nav.go(Routes.liked()) }
+                            Shortcut("Downloads", PrismIcons.Download, Modifier.weight(1f)) { nav.go("aw-downloads") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Shortcut("Replay", "↺", Modifier.weight(1f)) { nav.go(Routes.REPLAY) }
-                            Shortcut("Podcasts", "◉", Modifier.weight(1f)) { nav.go(Routes.PODCASTS) }
+                            Shortcut("Replay", PrismIcons.Replay, Modifier.weight(1f)) { nav.go(Routes.REPLAY) }
+                            Shortcut("Podcasts", PrismIcons.Podcasts, Modifier.weight(1f)) { nav.go(Routes.PODCASTS) }
                         }
-                        Shortcut("Play something for me", "✦", Modifier.fillMaxWidth()) { c.player.playTapped(listOf(songs.random()), 0, source) }
+                        Shortcut("Play something for me", PrismIcons.Sparkle, Modifier.fillMaxWidth()) { c.player.playTapped(listOf(songs.random()), 0, source) }
                     }
                 }
                 if (recent.isNotEmpty()) item {

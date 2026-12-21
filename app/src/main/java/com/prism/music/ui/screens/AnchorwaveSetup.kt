@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,7 +76,7 @@ object SetupState {
     fun markSeen(c: Context) = prefs(c).edit().putBoolean("seen", true).apply()
 }
 
-private class SetupItem(val mark: String, val title: String, val detail: String, val on: Boolean, val explainTitle: String, val explain: String, val action: String, val run: () -> Unit)
+private class SetupItem(val mark: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val detail: String, val on: Boolean, val explainTitle: String, val explain: String, val action: String, val run: () -> Unit)
 
 /**
  * One place to switch on what Anchorwave needs: notifications, on-time reminders and running in the background. Each one is
@@ -104,7 +105,7 @@ fun AnchorwaveSetupScreen(bottomPadding: Dp) {
         SetupState.markSeen(context)
         listOfNotNull(
             SetupItem(
-                "🔔", "Notifications", "Reminders, and your turn in a Meeting Room", SetupState.notifications(context),
+                PrismIcons.Bell, "Notifications", "Reminders, and your turn in a Meeting Room", SetupState.notifications(context),
                 "Turn on notifications?",
                 "Anchorwave uses them for:\n• your daily check-in reminder\n• the meeting reminders you picked\n• “it’s your turn” in a Meeting Room\n\nThey never show a meeting’s or a fellowship’s name on your lock screen.",
                 "Continue",
@@ -113,19 +114,19 @@ fun AnchorwaveSetupScreen(bottomPadding: Dp) {
                 else open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             },
             SetupItem(
-                "⏰", "On-time reminders", "Reminders ring at the exact minute", SetupState.exactAlarms(context),
+                PrismIcons.Alarm, "On-time reminders", "Reminders ring at the exact minute", SetupState.exactAlarms(context),
                 "Allow on-time reminders?",
                 "Without this, Android may deliver a reminder several minutes late to save battery. With it, your meeting and check-in reminders ring at the minute you set.",
                 "Open the setting",
             ) { if (Build.VERSION.SDK_INT >= 31) open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) },
             SetupItem(
-                "🔋", "Keep working in the background", "So reminders and playback aren’t stopped", SetupState.background(context),
+                PrismIcons.Battery, "Keep working in the background", "So reminders and playback aren’t stopped", SetupState.background(context),
                 "Let Anchorwave run in the background?",
                 "Phones stop apps to save battery. That can silence a reminder or stop a long talk part-way. Allowing this keeps Anchorwave working. It uses very little battery when nothing is playing.\n\nAndroid will ask you to confirm on the next popup.",
                 "Continue",
             ) { open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))) },
             if (!SetupState.samsung) null else SetupItem(
-                "💤", "Samsung: never put to sleep", "One setting Samsung keeps on its own page", false,
+                PrismIcons.Moon, "Samsung: never put to sleep", "One setting Samsung keeps on its own page", false,
                 "One Samsung setting",
                 "Samsung can put apps to sleep, which stops reminders. Android gives no popup for this one.\n\nThe next page is Anchorwave’s own settings page. Tap Battery, choose Unrestricted, then press Back to return here.",
                 "Open the page",
@@ -148,7 +149,7 @@ fun AnchorwaveSetupScreen(bottomPadding: Dp) {
                     .clickable { asking = item }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(item.mark, fontSize = 22.sp)
+                Icon(item.mark, null, modifier = Modifier.size(24.dp))
                 Column(Modifier.weight(1f)) {
                     Text(item.title, style = MaterialTheme.typography.titleMedium)
                     Text(item.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -195,7 +196,7 @@ private fun InstantAlerts() {
     val shape = RoundedCornerShape(8.dp)
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("⚡", fontSize = 22.sp)
+            Icon(PrismIcons.Bolt, null, modifier = Modifier.size(24.dp))
             Column(Modifier.weight(1f).clickable { explain = true }) {
                 Text("Instant alerts", style = MaterialTheme.typography.titleMedium)
                 Text("Reach you even when the app is closed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

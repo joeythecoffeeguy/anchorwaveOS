@@ -28,6 +28,6 @@ object Features {
 
     /** What the ⋯ menu of a talk offers. Everything else is hidden for talks; see PlayerOptions.kt. */
     val TALK_MENU: Set<MenuAction> = setOf(
-        MenuAction.ADD_TO_PLAYLIST, MenuAction.DOWNLOAD, MenuAction.SLEEP, MenuAction.SPEED_PITCH, MenuAction.OPEN_QUEUE,
+        MenuAction.NOTE_HERE, MenuAction.ADD_TO_PLAYLIST, MenuAction.TALK_SUMMARY, MenuAction.DOWNLOAD, MenuAction.SLEEP, MenuAction.SPEED_PITCH, MenuAction.OPEN_QUEUE,
     )
 }

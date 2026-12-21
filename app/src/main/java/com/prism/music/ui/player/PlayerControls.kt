@@ -1134,6 +1134,7 @@ private fun PlayerButtonGlyph(
         PlayerButton.ADD_TO_PLAYLIST -> BottomGlyph(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), false, { onButton(b) }, width)
         PlayerButton.SHARE -> BottomGlyph(PrismIcons.Share, tr(R.string.share), false, { onButton(b) }, width, enabled = !s.isLocal)
         PlayerButton.EQUALIZER -> BottomGlyph(PrismIcons.Equalizer, tr(R.string.equalizer), false, { onButton(b) }, width)
+        PlayerButton.NOTES -> BottomGlyph(PrismIcons.Note, "Notes", NotesPane.open.value, { onButton(b) }, width)
         // A talk's written transcript and AI summary, once they have been made for it.
         PlayerButton.TRANSCRIPT, PlayerButton.SUMMARY -> {
             val ready by c.anchorwave.ready.collectAsState()

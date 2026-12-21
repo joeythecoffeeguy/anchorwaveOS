@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="share" path="share/" />
+    <!-- The journal's own pictures: where the camera writes a new photo. -->
+    <files-path name="journal" path="journal/" />
 </paths>

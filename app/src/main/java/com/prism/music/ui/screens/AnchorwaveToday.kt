@@ -31,6 +31,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.prism.music.ui.theme.PrismIcons
+import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -107,12 +109,14 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
         val streak = store.streak(today)
         val (reached, next) = if (start != null) TodayStore.milestones(start, today) else (null to ("" to 0))
         val tiles = listOf(
-            TodayTile(if (days == null) "Day count" else "Day ${"%,d".format(days + 1)}", if (start == null) "Add your date" else if (reached != null) "Today: $reached" else "${next.first} in ${next.second} d", if (days == null) "+" else "★", Color(0xFF4650C5)) { pickingDate = true },
-            TodayTile(if (doneToday) "Checked in" else "Check in", if (streak > 0) "$streak-day streak" else "One honest minute", "✓", Color(0xFF139384)) { checkingIn = true },
-            TodayTile("Ride it out", "It will pass", "◔", Color(0xFFE0913F)) { nav.go("aw-ride") },
-            TodayTile("I’m struggling", "Call someone, help now", "☎", Color(0xFFB8404A)) { nav.go("aw-struggle") },
-            TodayTile("Meetings", "Phone and my group", "▦", Color(0xFF3566C8)) { nav.go("aw-meetings") },
-            TodayTile("Breathe", "One slow minute", "◎", Color(0xFF7C5CE0)) { nav.go("aw-breathe") },
+            TodayTile(if (days == null) "Day count" else "Day ${"%,d".format(days + 1)}", if (start == null) "Add your date" else if (reached != null) "Today: $reached" else "${next.first} in ${next.second} d", if (days == null) PrismIcons.Add else PrismIcons.Star, Color(0xFF4650C5)) { pickingDate = true },
+            TodayTile(if (doneToday) "Checked in" else "Check in", if (streak > 0) "$streak-day streak" else "One honest minute", PrismIcons.Check, Color(0xFF139384)) { checkingIn = true },
+            TodayTile("Ride it out", "It will pass", PrismIcons.Wave, Color(0xFFE0913F)) { nav.go("aw-ride") },
+            TodayTile("I’m struggling", "Call someone, help now", PrismIcons.Call, Color(0xFFB8404A)) { nav.go("aw-struggle") },
+            TodayTile("Meetings", "Phone and my group", PrismIcons.Calendar, Color(0xFF3566C8)) { nav.go("aw-meetings") },
+            TodayTile("Breathe", "One slow minute", PrismIcons.Breathe, Color(0xFF7C5CE0)) { nav.go("aw-breathe") },
+            TodayTile("Journal", "Write about your day", PrismIcons.Journal, Color(0xFFB0559F)) { nav.go("aw-journal") },
+            TodayTile("My Motivations", "Your reasons", PrismIcons.Flame, Color(0xFFD6582E)) { nav.go("aw-motivations") },
         )
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tiles.chunked(2).forEach { pair ->
@@ -131,7 +135,7 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
                         Modifier.size(24.dp).clip(CircleShape).background(if (on) scheme.primary else Color.Transparent)
                             .border(2.dp, if (on) scheme.primary else scheme.outlineVariant, CircleShape),
                         contentAlignment = Alignment.Center,
-                    ) { if (on) Text("✓", color = scheme.onPrimary, fontSize = 12.sp) }
+                    ) { if (on) Icon(PrismIcons.Check, null, tint = scheme.onPrimary, modifier = Modifier.size(14.dp)) }
                 }
             }
         }
@@ -152,7 +156,7 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
                                 modifier = Modifier.padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 3.dp),
                             )
                             Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                                Text(if (current?.id == card.song.id) "❚❚" else "▶", color = Color(0xFF33408F), fontSize = 13.sp)
+                                Icon(if (current?.id == card.song.id) PrismIcons.Pause else PrismIcons.Play, null, tint = Color(0xFF33408F), modifier = Modifier.size(16.dp))
                             }
                         }
                         Text(card.song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
@@ -221,7 +225,7 @@ fun AnchorwaveTodayScreen(bottomPadding: Dp) {
 }
 
 /** A shortcut on Today: a coloured square with a mark, a title and a line under it. */
-private class TodayTile(val title: String, val detail: String, val mark: String, val color: Color, val onClick: () -> Unit)
+private class TodayTile(val title: String, val detail: String, val mark: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val onClick: () -> Unit)
 
 @Composable
 private fun TodayTileView(t: TodayTile, modifier: Modifier) {
@@ -229,7 +233,7 @@ private fun TodayTileView(t: TodayTile, modifier: Modifier) {
         modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).clickable(onClick = t.onClick).height(58.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(58.dp).background(t.color), contentAlignment = Alignment.Center) { Text(t.mark, color = Color.White, fontSize = 20.sp) }
+        Box(Modifier.size(58.dp).background(t.color), contentAlignment = Alignment.Center) { Icon(t.mark, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
         Column(Modifier.padding(horizontal = 10.dp)) {
             Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Text(t.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

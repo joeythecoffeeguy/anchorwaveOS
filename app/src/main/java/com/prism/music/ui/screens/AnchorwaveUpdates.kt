@@ -45,6 +45,7 @@ import com.prism.music.data.UpdateProgress
 import com.prism.music.data.anchorwave.AutoUpdate
 import com.prism.music.data.anchorwave.WhatsNew
 import com.prism.music.ui.LocalNavigator
+import com.prism.music.ui.components.pane
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
 import kotlinx.coroutines.launch
@@ -170,23 +171,54 @@ fun AnchorwaveUpdatesSettingsScreen() {
     }
 }
 
-/** Shown once after the app is updated. */
+/** Shown once after the app is updated: what is new, as picture cards. Back and Continue both count as seen. */
 @Composable
 fun AnchorwaveWhatsNewScreen(onDone: () -> Unit) {
-    val context = LocalContext.current
+    val nav = LocalNavigator.current
+    val hue = com.prism.music.ui.theme.PrismTokens::hue
     // Back counts as Continue, so the page does not come back on every launch.
     androidx.activity.compose.BackHandler(onBack = onDone)
-    val lines = remember { WhatsNew.lines(context) }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0C8F86), Color(0xFF0B3A52))))) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp)) {
-            Spacer(Modifier.height(72.dp))
-            Text("UPDATED TO ${BuildConfig.VERSION_NAME}", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.4.sp)
-            Text("What’s new", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 6.dp, bottom = 24.dp))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                lines.forEach { Row(Modifier.padding(bottom = 12.dp)) { Text("•  ", color = Color.White); Text(it, color = Color.White, fontSize = 17.sp, lineHeight = 24.sp) } }
+    fun open(route: String) { onDone(); nav.go(route) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(60.dp)) {
+            com.prism.music.ui.components.RoundAction(PrismIcons.ArrowBack, "Back", Modifier.align(Alignment.CenterStart).padding(start = 12.dp), glass = true, onClick = onDone)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(start = 4.dp, bottom = 2.dp)) {
+                Text("What\u2019s new", style = com.prism.music.ui.components.pageTitleStyle())
+                com.prism.music.ui.components.Eyebrow("Version ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 10.dp))
             }
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(54.dp).padding(bottom = 0.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF006A62))) { Text("Continue") }
-            Spacer(Modifier.height(28.dp))
+            NewCard(PrismIcons.Journal, 5, "Journal", "A place of its own to write about your day.", 136.dp, Modifier.fillMaxWidth()) { open("aw-journal") }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                NewCard(PrismIcons.Flame, 0, "My Motivations", "Your reasons, ready to read.", 96.dp, Modifier.weight(1f)) { open("aw-motivations") }
+                NewCard(PrismIcons.Voice, 3, "Voice", "Say it instead of typing.", 96.dp, Modifier.weight(1f)) { open("aw-journal") }
+            }
+            Spacer(Modifier.height(4.dp))
+            Group("Also new") {
+                NavRow(PrismIcons.Note, "Notes on every talk", "Come back to the exact moment", hue = hue(2)) { open("aw-journal-list/talks") }
+                NavRow(PrismIcons.Headphones, "Link a talk", "Tie an entry to what you heard", hue = hue(3)) { open("aw-journal") }
+                NavRow(PrismIcons.Mood, "How the day felt", "A face for each day", hue = hue(1)) { open("aw-journal-calendar") }
+                NavRow(PrismIcons.Sparkle, "Proper icons everywhere", "The old symbols are gone", hue = hue(6)) { onDone() }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+        com.prism.music.ui.components.PrismButton(onDone, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp).height(54.dp)) { Text("Continue") }
+    }
+}
+
+/** A picture card on What's new: the split light on top with a large white icon, a title and one line under it. */
+@Composable
+private fun NewCard(icon: androidx.compose.ui.graphics.vector.ImageVector, hue: Int, title: String, line: String, picture: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
+    val ui = com.prism.music.ui.theme.LocalUi.current
+    run {
+        Column(modifier.pane(ui.card).clickable(onClickLabel = "Open $title", onClick = onClick)) {
+            Box(Modifier.fillMaxWidth().height(picture).background(spectrumCard(hue)), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(icon, null, Modifier.height(picture * 0.42f).fillMaxWidth(), tint = Color.White)
+            }
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2)
+            }
         }
     }
 }

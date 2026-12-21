@@ -383,6 +383,12 @@ fun PlayerOptionsSheet(
                 active = musicSpeed != 1f, onClick = onSpeedPitch,
             ),
         )
+        // Notes: one at this moment (the writing page opens), and the talk's summary (it left the button row for Notes).
+        val at = c.player.position
+        put(MenuAction.NOTE_HERE, ActionItem(PrismIcons.Edit, "Add a note here", value = momentText(at)) {
+            val n = noteDraft(song, at); c.journal.draft = n; onCollapse(); nav.go("aw-entry/${n.id}")
+        })
+        put(MenuAction.TALK_SUMMARY, ActionItem(PrismIcons.Info, "Summary") { onButton(PlayerButton.SUMMARY) })
         items.keys.retainAll(com.prism.music.data.anchorwave.Features.TALK_MENU)
     }
 
@@ -395,7 +401,9 @@ fun PlayerOptionsSheet(
             }
             if (!local) SheetIconButton(PrismIcons.Share, tr(R.string.share)) { sharing = true }
         }
-        QuickActions(layout.tiles.mapNotNull { a -> items[a]?.firstOrNull()?.tile(a) }) { runAction(it, close) }
+        // A talk's tiles start with Notes (the panel in the player).
+        val notesTile = if (com.prism.music.data.anchorwave.AnchorwaveTalks.isTalk(song.id)) ActionItem(PrismIcons.Note, "Notes", active = NotesPane.open.value) { onButton(PlayerButton.NOTES) } else null
+        QuickActions(listOfNotNull(notesTile) + layout.tiles.mapNotNull { a -> items[a]?.firstOrNull()?.tile(a) }) { runAction(it, close) }
         layout.groups.forEach { (group, actions) -> ActionGroup(group.label, actions.flatMap { items[it].orEmpty() }) { runAction(it, close) } }
         // Hidden with Edit this menu: folded here, a tap away.
         if (layout.more.isNotEmpty()) {
@@ -431,6 +439,8 @@ internal fun menuIcon(a: MenuAction): ImageVector = when (a) {
     MenuAction.TAGS -> PrismIcons.Tag
     MenuAction.RADIO -> PrismIcons.Radio
     MenuAction.DOWNLOAD -> PrismIcons.Download
+    MenuAction.NOTE_HERE -> PrismIcons.Edit
+    MenuAction.TALK_SUMMARY -> PrismIcons.Info
     MenuAction.ALBUM -> PrismIcons.Album
     MenuAction.ARTIST -> PrismIcons.Person
     MenuAction.CREDITS -> PrismIcons.Info
@@ -476,6 +486,8 @@ internal fun menuLabel(a: MenuAction): String = when (a) {
     MenuAction.TAGS -> tr(R.string.add_a_tag)
     MenuAction.RADIO -> tr(R.string.start_radio)
     MenuAction.DOWNLOAD -> tr(R.string.download)
+    MenuAction.NOTE_HERE -> "Add a note here"
+    MenuAction.TALK_SUMMARY -> "Summary"
     MenuAction.ALBUM -> tr(R.string.go_to_album)
     MenuAction.ARTIST -> tr(R.string.go_to_artist)
     MenuAction.CREDITS -> tr(R.string.song_credits)
