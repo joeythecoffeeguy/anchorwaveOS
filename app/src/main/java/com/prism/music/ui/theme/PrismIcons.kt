@@ -381,6 +381,12 @@ object PrismIcons {
     val Palette = drawn("Palette")
     val Photo = drawn("Photo")
     val Rows = drawn("Rows")
+    // The journal's writing styles.
+    val Highlighter = drawn("Highlighter")
+    val Heading = drawn("Heading")
+    val BulletList = drawn("BulletList")
+    val TickList = drawn("TickList")
+    val Quote = drawn("Quote")
     val Carousel = drawn("Carousel")
     val Fullscreen = drawn("Fullscreen")
     val FullscreenExit = drawn("FullscreenExit")

@@ -41,9 +41,15 @@ data class JournalEntry(
     /** Picture files' names inside [JournalStore.files]. */
     val photos: List<String> = emptyList(),
     val voices: List<JournalVoice> = emptyList(),
+    /**
+     * The entry as it was written, piece by piece (lines with their looks, pictures, recordings, transcript words): see
+     * [JournalBlock]. Empty on older entries and on quick notes from the player, which have only [text]. When set,
+     * [text] is the plain-text mirror of its text blocks ([JournalBlocks.mirror]) and [photos] / [voices] list its files.
+     */
+    val blocks: List<JournalBlock> = emptyList(),
 ) {
     val day: LocalDate get() = Instant.ofEpochMilli(created).atZone(ZoneId.systemDefault()).toLocalDate()
-    val isBlank: Boolean get() = title.isBlank() && text.isBlank() && photos.isEmpty() && voices.isEmpty()
+    val isBlank: Boolean get() = title.isBlank() && text.isBlank() && photos.isEmpty() && voices.isEmpty() && !JournalBlocks.hasSaid(blocks)
 }
 
 /** A journal the person made themselves ("Gratitude"). [hue] is an index into Prism's spectrum, [icon] a name in [JournalStore.ICONS]. */

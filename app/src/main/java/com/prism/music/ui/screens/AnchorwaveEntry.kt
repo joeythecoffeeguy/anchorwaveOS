@@ -40,6 +40,31 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
+import com.prism.music.data.anchorwave.JournalBlock
+import com.prism.music.data.anchorwave.JournalBlocks
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -134,7 +159,7 @@ import java.util.Locale
 
 private val CHIP_DAY = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
 private const val PREFS = "anchorwave_journal"
-private const val BIG_TEXT = "big_text"
+private const val STYLES_BAR = "styles_bar"
 
 /** The talk with this id, if it is among the loaded talks or the ones played lately. */
 private fun findTalk(c: AppContainer, id: String): Song? =
@@ -229,9 +254,26 @@ private class VoicePlayer(private val dir: File) {
     }
 }
 
+/** A line's text with its looks drawn: bold, italic, underlined, and the marker's colour behind highlighted words. */
+private fun styledLine(block: JournalBlock, marker: Color, struck: Boolean): AnnotatedString = buildAnnotatedString {
+    append(block.text)
+    JournalBlocks.runs(block).forEach { r ->
+        if (r.mask != 0) addStyle(
+            SpanStyle(
+                fontWeight = if (r.mask and JournalBlocks.BOLD != 0) FontWeight.Bold else null,
+                fontStyle = if (r.mask and JournalBlocks.ITALIC != 0) FontStyle.Italic else null,
+                textDecoration = if (r.mask and JournalBlocks.UNDERLINE != 0) (if (struck) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline) else null,
+                background = if (r.mask and JournalBlocks.MARK != 0) marker else Color.Unspecified,
+            ),
+            r.start, r.end,
+        )
+    }
+}
+
 /**
- * Writing an entry, or a note on a talk. It saves by itself: on Back, on the tick, and when the app goes to the
- * background. An entry with nothing in it is not kept.
+ * Writing an entry, or a note on a talk: lines with their own looks (bold, italic, underline, highlight) and kinds
+ * (heading, bullet, tick-box, quote), with pictures, recordings and words from the transcript in between. It saves by
+ * itself: on Back, on the tick, and when the app goes to the background. An entry with nothing in it is not kept.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -246,30 +288,44 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
     val shelves by store.shelves.collectAsState()
     val current by c.player.currentSong.collectAsState()
 
-    var entry by remember(id) { mutableStateOf(store.entry(id) ?: store.draft?.takeIf { it.id == id } ?: JournalEntry(id = id, created = System.currentTimeMillis())) }
-    var body by remember(id) { mutableStateOf(TextFieldValue(entry.text, TextRange(entry.text.length))) }
+    var entry by remember(id) {
+        val kept = store.entry(id) ?: store.draft?.takeIf { it.id == id } ?: JournalEntry(id = id, created = System.currentTimeMillis())
+        mutableStateOf(kept.copy(blocks = JournalBlocks.open(kept.text, kept.blocks, kept.photos, kept.voices)))
+    }
     var deleted by remember(id) { mutableStateOf(false) }
-    // As it was opened. A new entry that still looks like this (empty, or only the question it began with) is not kept.
-    val opened = remember(id) { entry }
-    fun nothingNew(e: JournalEntry) = store.entry(id) == null && (e.isBlank || e == opened)
-    val latest by rememberUpdatedState(entry)
+    // Nothing is saved until something is changed here: reading an old entry does not mark it as edited, and a new one
+    // that is still empty, or holds only the question it began with, is not kept.
+    var touched by remember(id) { mutableStateOf(false) }
+    fun nothingNew(e: JournalEntry) = !touched || (store.entry(id) == null && e.isBlank)
     val isNote = entry.journal == JournalStore.TALKS
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    var big by remember { mutableStateOf(prefs.getBoolean(BIG_TEXT, false)) }
+    var stylesOn by remember { mutableStateOf(prefs.getBoolean(STYLES_BAR, true)) }
 
     val recorder = remember { VoiceRecorder(context.applicationContext, store.files) }
     val voicePlayer = remember { VoicePlayer(store.files) }
     var recordedMs by remember { mutableStateOf(0L) }
 
-    // Saved only when something changed, so reading an old entry does not mark it as edited.
+    // ---- The lines: where the cursor is in each, which one is being written, and where the cursor should go next.
+    val fields = remember(id) { mutableStateMapOf<String, TextFieldValue>() }
+    val focusers = remember(id) { HashMap<String, FocusRequester>() }
+    var focusedId by remember(id) { mutableStateOf<String?>(null) }
+    var wantFocus by remember(id) { mutableStateOf<Pair<String, Int>?>(null) }
+    // Looks chosen on an empty line, for what is typed next: the line's id and the looks.
+    var pending by remember(id) { mutableStateOf<Pair<String, Int>?>(null) }
+
     fun saveNow() {
-        if (deleted) return
-        val e = latest
-        if (nothingNew(e)) return
-        if (store.entry(id)?.copy(updated = 0) != e.copy(updated = 0)) store.save(e)
+        if (deleted || nothingNew(entry)) return
+        if (store.entry(id)?.copy(updated = 0) != entry.copy(updated = 0)) store.save(entry)
     }
-    fun change(next: JournalEntry, save: Boolean = false) { entry = next; if (save && !deleted && !nothingNew(next)) store.save(next) }
-    fun finishRecording(keep: Boolean) { recorder.stop(keep)?.let { change(entry.copy(voices = entry.voices + it), save = true) } }
+    fun change(next: JournalEntry, save: Boolean = false) { touched = true; entry = next; if (save && !deleted && !nothingNew(next)) store.save(next) }
+    /** The entry with these blocks: its plain text and its lists of files follow them. */
+    fun withBlocks(e: JournalEntry, next: List<JournalBlock>) = e.copy(blocks = next, text = JournalBlocks.mirror(next), photos = JournalBlocks.photos(next), voices = JournalBlocks.voices(next))
+    fun setBlocks(next: List<JournalBlock>, save: Boolean = false) = change(withBlocks(entry, next), save)
+    fun replace(block: JournalBlock) = setBlocks(entry.blocks.map { if (it.id == block.id) block else it })
+    /** Where new things go: after the line being written, else at the end. */
+    fun insert(made: List<JournalBlock>, save: Boolean = true) = setBlocks(JournalBlocks.insertAfter(entry.blocks, focusedId?.takeIf { f -> entry.blocks.any { it.id == f } }, made), save)
+    fun voiceBlock(v: JournalVoice) = JournalBlock(JournalBlocks.newId(), JournalBlocks.VOICE, file = v.file, seconds = v.seconds)
+    fun finishRecording(keep: Boolean) { recorder.stop(keep)?.let { insert(listOf(voiceBlock(it))) } }
     fun leave() { nav.back() }
 
     // Back (the button, the tick or the system's), another page, or the app going to the background: it is saved.
@@ -277,7 +333,7 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
     DisposableEffect(id) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                recorder.stop(true)?.let { entry = entry.copy(voices = entry.voices + it); if (!deleted) store.save(entry) }
+                finishRecording(true)
                 voicePlayer.stop()
                 saveNow()
             }
@@ -288,13 +344,82 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
             voicePlayer.stop()
             val voice = recorder.stop(!deleted)
             if (!deleted) {
-                val e = if (voice != null) latest.copy(voices = latest.voices + voice) else latest
-                if (!nothingNew(e) && store.entry(id)?.copy(updated = 0) != e.copy(updated = 0)) store.save(e)
+                if (voice != null) { touched = true; entry = withBlocks(entry, JournalBlocks.insertAfter(entry.blocks, null, listOf(voiceBlock(voice)))) }
+                saveNow()
             }
             if (store.draft?.id == id) store.draft = null
         }
     }
     LaunchedEffect(recorder.file) { while (recorder.recording) { recordedMs = recorder.elapsedMs; delay(200) } }
+    LaunchedEffect(wantFocus) {
+        val (blockId, at) = wantFocus ?: return@LaunchedEffect
+        fields[blockId] = TextFieldValue(selection = TextRange(at))
+        // A new line has to be on screen before it can take the cursor.
+        withFrameNanos { }
+        runCatching { focusers[blockId]?.requestFocus() }
+        wantFocus = null
+    }
+
+    // ---- Writing styles
+    val active = entry.blocks.firstOrNull { it.id == focusedId && it.isText }
+    /** The line the styles act on: the one with the cursor, else the last written line. */
+    fun target(): JournalBlock? = active ?: entry.blocks.lastOrNull { it.isText }
+    /** The characters a look applies to: the selected words, or the whole line when nothing is selected. */
+    fun reach(t: JournalBlock): Pair<Int, Int> {
+        val sel = fields[t.id]?.selection
+        return if (sel != null && !sel.collapsed) sel.min.coerceIn(0, t.text.length) to sel.max.coerceIn(0, t.text.length) else 0 to t.text.length
+    }
+    fun pendingFor(t: JournalBlock) = pending?.takeIf { it.first == t.id }?.second ?: 0
+    fun lookOn(flag: Int): Boolean {
+        val t = active ?: return false
+        if (t.text.isEmpty()) return pendingFor(t) and flag != 0
+        val (a, b) = reach(t)
+        return JournalBlocks.hasLook(t, a, b, flag)
+    }
+    fun flip(flag: Int) {
+        val t = target() ?: return
+        if (t.text.isEmpty()) pending = t.id to (pendingFor(t) xor flag)
+        else { val (a, b) = reach(t); replace(JournalBlocks.toggleLook(t, a, b, flag)) }
+        if (focusedId != t.id) wantFocus = t.id to t.text.length
+    }
+    fun setKind(kind: String) {
+        val t = target() ?: return
+        replace(JournalBlocks.toggleKind(t, kind))
+        if (focusedId != t.id) wantFocus = t.id to t.text.length
+    }
+
+    /** What the keyboard did to one line: typing and deleting move its looks with the text; Enter starts another line. */
+    fun lineChanged(block: JournalBlock, value: TextFieldValue) {
+        if ('\n' !in value.text) {
+            fields[block.id] = value
+            if (value.text != block.text) {
+                replace(JournalBlocks.retext(block, value.text, if (block.text.isEmpty()) pendingFor(block).takeIf { it != 0 } else null))
+                if (pending?.first == block.id) pending = null
+            }
+            return
+        }
+        val list = block.kind == JournalBlocks.BULLET || block.kind == JournalBlocks.CHECK
+        // Enter on an empty bullet or tick-box ends the list instead of adding another.
+        if (list && block.text.isBlank() && value.text.isBlank()) { replace(block.copy(kind = JournalBlocks.TEXT, done = false)); return }
+        // One Enter, or pasted lines: each becomes a line of its own.
+        val parts = value.text.split('\n')
+        var rest = JournalBlocks.retext(block, parts.joinToString(""))
+        val made = ArrayList<JournalBlock>()
+        for (i in 0 until parts.size - 1) { val (first, second) = JournalBlocks.split(rest, parts[i].length); made += first; rest = second }
+        made += rest
+        fields[block.id] = TextFieldValue(selection = TextRange(made.first().text.length))
+        setBlocks(entry.blocks.flatMap { if (it.id == block.id) made else listOf(it) })
+        wantFocus = rest.id to (value.selection.start - value.text.lastIndexOf('\n') - 1).coerceIn(0, rest.text.length)
+    }
+    /** Backspace at the very start of a line: a styled line turns plain; a plain one joins the line above. */
+    fun backspaceAtStart(block: JournalBlock): Boolean {
+        if (block.kind != JournalBlocks.TEXT) { replace(block.copy(kind = JournalBlocks.TEXT, done = false)); return true }
+        val index = entry.blocks.indexOfFirst { it.id == block.id }
+        val above = entry.blocks.getOrNull(index - 1)?.takeIf { it.isText } ?: return false
+        setBlocks(entry.blocks.filterNot { it.id == block.id }.map { if (it.id == above.id) JournalBlocks.merge(above, block) else it })
+        wantFocus = above.id to above.text.length
+        return true
+    }
 
     // ---- Sheets
     var menu by remember { mutableStateOf(false) }
@@ -303,12 +428,13 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
     var pickingTalk by remember { mutableStateOf(false) }
     var pickingPrompt by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
+    var pickingSaid by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var removePhoto by remember { mutableStateOf<String?>(null) }
-    var removeVoice by remember { mutableStateOf<JournalVoice?>(null) }
+    var removing by remember { mutableStateOf<JournalBlock?>(null) }
     var viewing by remember { mutableStateOf<String?>(null) }
 
     // ---- Pictures
+    fun photoBlock(name: String) = JournalBlock(JournalBlocks.newId(), JournalBlocks.PHOTO, file = name)
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) scope.launch {
             val name = "p_${JournalStore.newId()}.jpg"
@@ -316,7 +442,7 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
                 runCatching { context.contentResolver.openInputStream(uri)!!.use { input -> File(store.files, name).outputStream().use { input.copyTo(it) } } }
                     .onFailure { File(store.files, name).delete() }.isSuccess
             }
-            if (ok) change(entry.copy(photos = entry.photos + name), save = true)
+            if (ok) insert(listOf(photoBlock(name)))
             else Toast.makeText(context, "That picture could not be added.", Toast.LENGTH_SHORT).show()
         }
     }
@@ -326,7 +452,7 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
         cameraFile = null
         if (name != null) {
             val file = File(store.files, name)
-            if (taken && file.length() > 0) change(entry.copy(photos = entry.photos + name), save = true) else file.delete()
+            if (taken && file.length() > 0) insert(listOf(photoBlock(name))) else file.delete()
         }
     }
     fun openCamera() {
@@ -354,28 +480,36 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
         else askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
+    /** A question to write about: a line of its own, with the cursor on the line under it. */
     fun insertPrompt(prompt: String) {
-        val text = if (body.text.isBlank()) "$prompt\n\n" else body.text.trimEnd() + "\n\n$prompt\n\n"
-        body = TextFieldValue(text, TextRange(text.length))
-        change(entry.copy(text = text))
+        val asked = JournalBlock(JournalBlocks.newId(), JournalBlocks.TEXT, prompt)
+        var next = JournalBlocks.insertAfter(entry.blocks, focusedId?.takeIf { f -> entry.blocks.any { it.id == f } }, listOf(asked))
+        val at = next.indexOfFirst { it.id == asked.id }
+        var under = next.getOrNull(at + 1)
+        if (under == null || !under.isText || under.text.isNotEmpty()) { under = JournalBlocks.empty(); next = next.subList(0, at + 1) + under + next.subList(at + 1, next.size) }
+        setBlocks(next)
+        wantFocus = under.id to 0
     }
 
-    val bodyFocus = remember { FocusRequester() }
     val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val bottom = if (keyboard > bottomPadding) keyboard else bottomPadding
-    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, fontSize = if (big) 21.sp else 17.sp, lineHeight = 1.5.em)
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, fontSize = 17.sp, lineHeight = 1.5.em)
+    val marker = PrismTokens.hue(2).copy(alpha = 0.42f)
+    val accent = PrismTokens.hue(4)
+    val onlyLine = entry.blocks.size == 1
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = bottom)) {
-            // The bar: back, then text size, more and the tick.
+            // The bar: back, then writing styles, more and the tick.
             Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundAction(PrismIcons.ArrowBack, "Save and go back", glass = true) { leave() }
                 if (isNote) Text("Note", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.height(42.dp).clip(CircleShape).background(glassFill(if (big) 2.6f else 1.4f))
-                        .then(if (big) Modifier.spectrumRing(CircleShape) else Modifier.border(1.dp, glassEdge(), CircleShape))
-                        .clickable(onClickLabel = if (big) "Smaller writing" else "Larger writing") { big = !big; prefs.edit().putBoolean(BIG_TEXT, big).apply() }
+                    Modifier.height(42.dp).clip(CircleShape).background(glassFill(if (stylesOn) 2.6f else 1.4f))
+                        .then(if (stylesOn) Modifier.spectrumRing(CircleShape) else Modifier.border(1.dp, glassEdge(), CircleShape))
+                        .semantics { contentDescription = "Writing styles"; stateDescription = if (stylesOn) "Shown" else "Hidden" }
+                        .clickable(onClickLabel = if (stylesOn) "Hide writing styles" else "Show writing styles") { stylesOn = !stylesOn; prefs.edit().putBoolean(STYLES_BAR, stylesOn).apply() }
                         .padding(horizontal = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text("Aa", style = MaterialTheme.typography.titleMedium) }
@@ -397,7 +531,7 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
 
                 if (!isNote) BasicTextField(
                     entry.title, { change(entry.copy(title = it.replace("\n", " ").take(120))) },
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp),
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp),
                     textStyle = MaterialTheme.typography.headlineMedium.copy(color = scheme.onSurface, fontWeight = FontWeight.Light),
                     cursorBrush = SolidColor(scheme.onSurface),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
@@ -406,54 +540,126 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
                         inner()
                     },
                 )
-                BasicTextField(
-                    body, { body = it; if (it.text != entry.text) change(entry.copy(text = it.text)) },
-                    Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(horizontal = 20.dp, vertical = 12.dp).focusRequester(bodyFocus),
-                    textStyle = bodyStyle,
-                    cursorBrush = SolidColor(scheme.onSurface),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    decorationBox = { inner ->
-                        if (body.text.isEmpty()) Text(if (isNote) "What did you hear?" else "Write here", style = bodyStyle, color = scheme.onSurfaceVariant.copy(alpha = 0.6f))
-                        inner()
-                    },
-                )
 
-                // What is kept with the words: pictures, voice notes, the talk.
-                if (entry.photos.isNotEmpty()) Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    entry.photos.forEach { name ->
-                        Box {
-                            AsyncImage(
-                                File(store.files, name), "Picture", contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(112.dp).clip(ui.art).background(glassFill(1.4f))
-                                    .combinedClickable(onClickLabel = "Open", onLongClickLabel = "Remove", onLongClick = { removePhoto = name }) { viewing = name },
+                // The entry, piece by piece, in the order it was written.
+                entry.blocks.forEach { block ->
+                    key(block.id) {
+                        when {
+                            block.isText -> {
+                                val done = block.kind == JournalBlocks.CHECK && block.done
+                                val style = when (block.kind) {
+                                    JournalBlocks.HEADING -> bodyStyle.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.3.em)
+                                    JournalBlocks.QUOTE -> bodyStyle.copy(fontStyle = FontStyle.Italic)
+                                    else -> if (done) bodyStyle.copy(color = scheme.onSurfaceVariant.copy(alpha = 0.7f), textDecoration = TextDecoration.LineThrough) else bodyStyle
+                                }
+                                val kept = fields[block.id]
+                                val length = block.text.length
+                                val value = TextFieldValue(
+                                    styledLine(block, marker, done),
+                                    kept?.selection?.let { TextRange(it.start.coerceIn(0, length), it.end.coerceIn(0, length)) } ?: TextRange(length),
+                                    kept?.composition?.takeIf { it.max <= length },
+                                )
+                                val requester = remember(block.id) { FocusRequester().also { focusers[block.id] = it } }
+                                DisposableEffect(block.id) { onDispose { focusers.remove(block.id); fields.remove(block.id) } }
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (block.kind == JournalBlocks.HEADING) 6.dp else 2.dp)
+                                        .then(
+                                            if (block.kind == JournalBlocks.QUOTE) Modifier.drawBehind { drawRoundRect(accent, Offset.Zero, Size(3.dp.toPx(), size.height), CornerRadius(1.5.dp.toPx())) }.padding(start = 14.dp)
+                                            else Modifier,
+                                        ),
+                                ) {
+                                    if (block.kind == JournalBlocks.BULLET) Box(Modifier.padding(top = 10.dp, start = 4.dp, end = 12.dp).size(6.dp).clip(CircleShape).background(scheme.onSurface))
+                                    if (block.kind == JournalBlocks.CHECK) Box(
+                                        Modifier.padding(top = 2.dp, end = 10.dp).size(22.dp).clip(RoundedCornerShape(7.dp))
+                                            .then(if (done) Modifier.background(scheme.onSurface) else Modifier.border(1.5.dp, scheme.onSurfaceVariant, RoundedCornerShape(7.dp)))
+                                            .semantics { contentDescription = if (done) "Ticked" else "Not ticked" }
+                                            .clickable(onClickLabel = if (done) "Clear the tick" else "Tick") { replace(block.copy(done = !block.done)) },
+                                        contentAlignment = Alignment.Center,
+                                    ) { if (done) Icon(PrismIcons.Check, null, Modifier.size(15.dp), tint = scheme.surface) }
+                                    BasicTextField(
+                                        value, { lineChanged(block, it) },
+                                        Modifier.weight(1f).focusRequester(requester)
+                                            .onFocusChanged { if (it.isFocused) focusedId = block.id }
+                                            .onPreviewKeyEvent { e ->
+                                                val sel = fields[block.id]?.selection ?: TextRange(block.text.length)
+                                                if (e.key == Key.Backspace && sel.collapsed && sel.start == 0) { if (e.type == KeyEventType.KeyDown) backspaceAtStart(block) else false } else false
+                                            },
+                                        textStyle = style,
+                                        cursorBrush = SolidColor(scheme.onSurface),
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                        decorationBox = { inner ->
+                                            if (block.text.isEmpty()) {
+                                                val hint = when {
+                                                    block.kind == JournalBlocks.HEADING -> "Heading"
+                                                    block.kind == JournalBlocks.BULLET || block.kind == JournalBlocks.CHECK -> "List item"
+                                                    block.kind == JournalBlocks.QUOTE -> "Quote"
+                                                    onlyLine -> if (isNote) "What did you hear?" else "Write here"
+                                                    else -> ""
+                                                }
+                                                if (hint.isNotEmpty()) Text(hint, style = style, color = scheme.onSurfaceVariant.copy(alpha = 0.6f))
+                                            }
+                                            inner()
+                                        },
+                                    )
+                                }
+                            }
+                            block.kind == JournalBlocks.PHOTO -> Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                                AsyncImage(
+                                    File(store.files, block.file), "Picture", contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 300.dp).clip(ui.art).background(glassFill(1.4f))
+                                        .combinedClickable(onClickLabel = "Open", onLongClickLabel = "Remove", onLongClick = { removing = block }) { viewing = block.file },
+                                )
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).padding(7.dp).size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable(onClickLabel = "Remove picture") { removing = block },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(PrismIcons.Close, "Remove picture", Modifier.size(15.dp), tint = Color.White) }
+                            }
+                            block.kind == JournalBlocks.VOICE -> VoiceCard(
+                                JournalVoice(block.file, block.seconds), playing = voicePlayer.playing == block.file, fraction = { voicePlayer.fraction },
+                                onPlay = { voicePlayer.toggle(block.file) }, onRemove = { removing = block },
                             )
-                            Box(
-                                Modifier.align(Alignment.TopEnd).padding(5.dp).size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable(onClickLabel = "Remove picture") { removePhoto = name },
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(PrismIcons.Close, "Remove picture", Modifier.size(15.dp), tint = Color.White) }
+                            block.kind == JournalBlocks.SAID -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).pane(ui.tile).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Eyebrow("From the transcript · " + journalClock(block.at), Modifier.weight(1f))
+                                    Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClickLabel = "Remove these words") { removing = block }, contentAlignment = Alignment.Center) {
+                                        Icon(PrismIcons.Close, "Remove these words", Modifier.size(15.dp), tint = scheme.onSurfaceVariant)
+                                    }
+                                }
+                                FlowRow(Modifier.padding(end = 8.dp)) {
+                                    block.words.forEachIndexed { i, word ->
+                                        val on = i in block.marked
+                                        Text(
+                                            word, style = bodyStyle,
+                                            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) marker else Color.Transparent)
+                                                .semantics { stateDescription = if (on) "Highlighted" else "Not highlighted" }
+                                                .clickable(onClickLabel = if (on) "Clear the highlight" else "Highlight") { replace(JournalBlocks.toggleWord(block, i)) }
+                                                .padding(horizontal = 3.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                entry.voices.forEach { voice ->
-                    VoiceCard(voice, playing = voicePlayer.playing == voice.file, fraction = { voicePlayer.fraction }, onPlay = { voicePlayer.toggle(voice.file) }, onRemove = { removeVoice = voice })
-                }
-                if (entry.talkId != null) Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+
+                if (entry.talkId != null) Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
                     PrismChip(
                         true, { listenFromEntry(c, context, entry) },
                         entry.talkTitle.ifBlank { "Linked talk" } + (entry.positionMs?.let { " · " + journalClock(it) } ?: ""),
                         icon = PrismIcons.Headphones, onLongClick = { pickingTalk = true }, onLongClickLabel = "Change the talk",
                     )
                 }
-                // The rest of the page is the page: a tap there puts the cursor in the text.
-                Box(Modifier.fillMaxWidth().height(if (recorder.recording) 200.dp else 140.dp).clickable(interactionSource = null, indication = null) { runCatching { bodyFocus.requestFocus() } })
+                // The rest of the page is the page: a tap there puts the cursor on the last line.
+                Box(
+                    Modifier.fillMaxWidth().height(if (recorder.recording) 260.dp else 200.dp).clickable(interactionSource = null, indication = null) {
+                        entry.blocks.lastOrNull { it.isText }?.let { wantFocus = it.id to it.text.length }
+                    },
+                )
             }
         }
 
-        // The tools, floating above the keyboard.
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The tools, floating above the keyboard: the writing styles over the things to add.
+        Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = bottom + 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (recorder.recording) Row(
                 Modifier.clip(CircleShape).background(scheme.surfaceContainerHigh).border(1.dp, glassEdge(), CircleShape).padding(start = 16.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -464,6 +670,21 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
                 Spacer(Modifier.width(8.dp))
                 PrismTextButton({ finishRecording(false) }) { Text("Cancel") }
                 PrismButton({ finishRecording(true) }, Modifier.height(40.dp)) { Text("Stop") }
+            }
+            if (stylesOn) Row(
+                Modifier.clip(CircleShape).background(scheme.surfaceContainerHigh.copy(alpha = 0.94f)).border(1.dp, glassEdge(), CircleShape)
+                    .horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LookLetter("B", "Bold", lookOn(JournalBlocks.BOLD), bodyStyle.copy(fontWeight = FontWeight.Bold)) { flip(JournalBlocks.BOLD) }
+                LookLetter("I", "Italic", lookOn(JournalBlocks.ITALIC), bodyStyle.copy(fontStyle = FontStyle.Italic, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)) { flip(JournalBlocks.ITALIC) }
+                LookLetter("U", "Underline", lookOn(JournalBlocks.UNDERLINE), bodyStyle.copy(textDecoration = TextDecoration.Underline)) { flip(JournalBlocks.UNDERLINE) }
+                Tool(PrismIcons.Highlighter, "Highlight", on = lookOn(JournalBlocks.MARK)) { flip(JournalBlocks.MARK) }
+                Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(scheme.onSurface.copy(alpha = 0.14f)))
+                Tool(PrismIcons.Heading, "Heading", on = active?.kind == JournalBlocks.HEADING) { setKind(JournalBlocks.HEADING) }
+                Tool(PrismIcons.BulletList, "Bullet list", on = active?.kind == JournalBlocks.BULLET) { setKind(JournalBlocks.BULLET) }
+                Tool(PrismIcons.TickList, "Tick-box list", on = active?.kind == JournalBlocks.CHECK) { setKind(JournalBlocks.CHECK) }
+                Tool(PrismIcons.Quote, "Quote", on = active?.kind == JournalBlocks.QUOTE) { setKind(JournalBlocks.QUOTE) }
             }
             Row(
                 Modifier.clip(CircleShape).background(scheme.surfaceContainerHigh.copy(alpha = 0.94f)).border(1.dp, glassEdge(), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -486,11 +707,14 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
             add(ActionItem(shelfIcon(shelves, entry.journal), "Change journal", value = shelfName(shelves, entry.journal)) { pickingShelf = true })
             add(ActionItem(PrismIcons.Link, if (entry.talkId == null) "Link a talk" else "Linked talk", value = entry.talkTitle.take(22).ifBlank { null }) { pickingTalk = true })
             if (entry.talkId != null) add(ActionItem(PrismIcons.Play, "Listen from this moment", value = entry.positionMs?.let { journalClock(it) }) { listenFromEntry(c, context, entry) })
+            if (entry.talkId != null) add(ActionItem(PrismIcons.Quote, "Add what was just said") { pickingSaid = true })
             add(ActionItem(PrismIcons.Delete, "Delete", danger = true) { confirmDelete = true })
         }
         ActionGroup(null, items) { a -> runAction(a, close) }
         Spacer(Modifier.height(18.dp))
     }
+
+    if (pickingSaid) SaidSheet(entry, current, onAdd = { parts -> insert(parts.map { JournalBlocks.said(it) }) }, onDismiss = { pickingSaid = false })
 
     if (pickingShelf) ActionSheet(null, { pickingShelf = false }) { close ->
         val items = buildList {
@@ -582,17 +806,16 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
         store.delete(id)
         nav.back()
     }
-    removePhoto?.let { name ->
-        ConfirmSheet("Remove this picture?", "It is removed from this entry. The one in your gallery, if any, stays.", "Remove", onDismiss = { removePhoto = null }) {
-            File(store.files, name).delete()
-            change(entry.copy(photos = entry.photos - name), save = true)
+    removing?.let { block ->
+        val (title, body) = when (block.kind) {
+            JournalBlocks.PHOTO -> "Remove this picture?" to "It is removed from this entry. The one in your gallery, if any, stays."
+            JournalBlocks.VOICE -> "Remove this voice note?" to "The recording is deleted from this phone."
+            else -> "Remove these words?" to "The words from the transcript are taken out of this entry."
         }
-    }
-    removeVoice?.let { voice ->
-        ConfirmSheet("Remove this voice note?", "The recording is deleted from this phone.", "Remove", onDismiss = { removeVoice = null }) {
-            if (voicePlayer.playing == voice.file) voicePlayer.stop()
-            File(store.files, voice.file).delete()
-            change(entry.copy(voices = entry.voices - voice), save = true)
+        ConfirmSheet(title, body, "Remove", onDismiss = { removing = null }) {
+            if (voicePlayer.playing == block.file) voicePlayer.stop()
+            if (block.file.isNotEmpty()) File(store.files, block.file).delete()
+            setBlocks(JournalBlocks.remove(entry.blocks, block.id), save = true)
         }
     }
     viewing?.let { name ->
@@ -605,12 +828,85 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
     }
 }
 
+/** One of the looks in the styles bar, as the letter itself drawn in the look it gives. */
+@Composable
+private fun LookLetter(letter: String, description: String, on: Boolean, style: androidx.compose.ui.text.TextStyle, onClick: () -> Unit) {
+    Box(
+        Modifier.size(42.dp).clip(CircleShape).then(if (on) Modifier.background(glassFill(2.6f)).spectrumRing(CircleShape) else Modifier)
+            .semantics { contentDescription = description; stateDescription = if (on) "On" else "Off" }
+            .clickable(onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(letter, Modifier.clearAndSetSemantics { }, style = style.copy(fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)) }
+}
+
+/**
+ * "Add what was just said": the parts of the talk's transcript from the minute or so before the linked moment, to
+ * choose from. Says plainly when there is no transcript, or no moment to go by.
+ */
+@Composable
+private fun SaidSheet(entry: JournalEntry, current: Song?, onAdd: (List<JournalBlocks.Spoken>) -> Unit, onDismiss: () -> Unit) {
+    val c = LocalContainer.current
+    val scheme = MaterialTheme.colorScheme
+    val ui = LocalUi.current
+    val talkId = entry.talkId.orEmpty()
+    val isTalk = AnchorwaveTalks.isTalk(talkId)
+    // The linked moment, or where the talk is now if it is the one playing.
+    val position = remember(entry.positionMs, current?.id) { entry.positionMs ?: if (current?.id == talkId) c.player.position else null }
+    var parts by remember { mutableStateOf<List<JournalBlocks.Spoken>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(talkId) {
+        if (!isTalk || position == null) return@LaunchedEffect
+        val text = c.anchorwave.text(talkId.removePrefix(AnchorwaveTalks.PREFIX))
+        if (text == null) { failed = true; return@LaunchedEffect }
+        val starts = text.segments.mapNotNull { a -> runCatching { Triple((a[0].jsonPrimitive.double * 1000).toLong(), a.getOrNull(1)?.jsonPrimitive?.doubleOrNull?.let { (it * 1000).toLong() }, a[2].jsonPrimitive.content) }.getOrNull() }
+        parts = starts.mapIndexed { i, (start, end, words) -> JournalBlocks.Spoken(start, end?.takeIf { it > start } ?: starts.getOrNull(i + 1)?.first ?: (start + 5000), words.trim()) }
+    }
+    val near = remember(parts, position) { parts?.let { JournalBlocks.justSaid(it, position ?: 0) }.orEmpty() }
+    var chosen by remember { mutableStateOf(setOf<Long>()) }
+    PrismSheet(onDismiss) { close ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)) {
+            Text("What was just said", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleLarge)
+            val line = when {
+                !isTalk -> "There is no transcript for this one. Transcripts are made for Anchorwave's talks, not for podcasts."
+                position == null -> "This entry is linked to the talk, not to a moment in it. Link it again while the talk plays, and the words from just before that moment can be added."
+                failed -> "There is no transcript for this talk yet. They are being made a few at a time."
+                parts == null -> "Looking for the transcript."
+                near.isEmpty() -> "Nothing was said in the minute before " + journalClock(position) + "."
+                else -> "From the transcript, just before " + journalClock(position) + ". Tap the parts you want to keep."
+            }
+            Text(line, Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            if (near.isNotEmpty()) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp).pane(ui.card)) {
+                    items(near, key = { it.startMs }) { part ->
+                        val on = part.startMs in chosen
+                        Row(
+                            Modifier.fillMaxWidth().semantics { stateDescription = if (on) "Chosen" else "Not chosen" }
+                                .clickable { chosen = if (on) chosen - part.startMs else chosen + part.startMs }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Text(journalClock(part.startMs), Modifier.width(48.dp).padding(top = 2.dp), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                            Text(part.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Box(
+                                Modifier.padding(start = 10.dp).size(24.dp).clip(CircleShape)
+                                    .then(if (on) Modifier.background(scheme.onSurface) else Modifier.border(1.5.dp, scheme.onSurfaceVariant.copy(alpha = 0.6f), CircleShape)),
+                                contentAlignment = Alignment.Center,
+                            ) { if (on) Icon(PrismIcons.Check, null, Modifier.size(15.dp), tint = scheme.surface) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                PrismButton({ close { onAdd(near.filter { it.startMs in chosen }) } }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty()) { Text("Add to the entry") }
+            } else PrismButton({ close {} }, Modifier.fillMaxWidth()) { Text("OK") }
+        }
+    }
+}
+
 /** One of the tools in the floating pill. */
 @Composable
 private fun Tool(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, on: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.size(46.dp).clip(CircleShape).then(if (on) Modifier.background(glassFill(2.6f)).spectrumRing(CircleShape) else Modifier)
+        Modifier.size(42.dp).clip(CircleShape).then(if (on) Modifier.background(glassFill(2.6f)).spectrumRing(CircleShape) else Modifier)
+            .semantics { stateDescription = if (on) "On" else "Off" }
             .clickable(onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, Modifier.size(22.dp), tint = scheme.onSurface) }
