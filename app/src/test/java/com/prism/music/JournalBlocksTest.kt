@@ -141,4 +141,54 @@ class JournalBlocksTest {
         assertEquals(listOf(1, 3), marked.marked)
         assertEquals(listOf(3), JournalBlocks.toggleWord(marked, 1).marked)
     }
+
+    @Test fun `a highlight remembers its colour and another colour recolours it`() {
+        val yellow = JournalBlocks.toggleLook(line("hello world"), 0, 5, MARK)
+        assertEquals(listOf(JournalSpan(0, 5, mark = true, color = 0)), yellow.spans)
+        val pink = JournalBlocks.toggleLook(yellow, 0, 5, MARK, color = 2)
+        assertEquals(listOf(JournalSpan(0, 5, mark = true, color = 2)), pink.spans)
+        assertTrue(JournalBlocks.hasLook(pink, 0, 5, MARK)); assertTrue(JournalBlocks.hasLook(pink, 0, 5, MARK, 2)); assertFalse(JournalBlocks.hasLook(pink, 0, 5, MARK, 0))
+        // The same colour again clears it.
+        assertEquals(emptyList<JournalSpan>(), JournalBlocks.toggleLook(pink, 0, 5, MARK, color = 2).spans)
+    }
+
+    @Test fun `neighbouring highlights join only when the colour is the same`() {
+        val two = JournalBlocks.toggleLook(JournalBlocks.toggleLook(line("hello world"), 0, 5, MARK, 0), 5, 11, MARK, 1)
+        assertEquals(listOf(JournalSpan(0, 5, mark = true, color = 0), JournalSpan(5, 11, mark = true, color = 1)), two.spans)
+        val one = JournalBlocks.toggleLook(two, 0, 5, MARK, 1)
+        assertEquals(listOf(JournalSpan(0, 11, mark = true, color = 1)), one.spans)
+        // Part yellow, part green: green over all of it makes it all green rather than clearing it.
+        assertEquals(listOf(JournalSpan(0, 11, mark = true, color = 1)), JournalBlocks.toggleLook(two, 0, 11, MARK, 1).spans)
+    }
+
+    @Test fun `a highlight keeps its colour through typing, bold, splitting and joining`() {
+        val b = JournalBlocks.toggleLook(line("hello world"), 6, 11, MARK, 3)
+        assertEquals(listOf(JournalSpan(9, 15, mark = true, color = 3)), JournalBlocks.retext(JournalBlocks.retext(b, "oh hello world"), "oh hello worlds").spans)
+        assertEquals(listOf(JournalSpan(6, 11, bold = true, mark = true, color = 3)), JournalBlocks.toggleLook(b, 6, 11, BOLD).spans)
+        // Bold coming off leaves no colour behind on unmarked words.
+        val plain = JournalBlocks.toggleLook(JournalBlocks.toggleLook(line("abc"), 0, 3, BOLD), 0, 3, BOLD)
+        assertEquals(emptyList<JournalSpan>(), plain.spans)
+        val (first, second) = JournalBlocks.split(b, 8)
+        assertEquals(listOf(JournalSpan(6, 8, mark = true, color = 3)), first.spans)
+        assertEquals(listOf(JournalSpan(0, 3, mark = true, color = 3)), second.spans)
+        assertEquals(b.spans, JournalBlocks.merge(first, second).spans)
+        assertEquals(listOf(JournalSpan(0, 2, mark = true, color = 4)), JournalBlocks.retext(line(""), "Hi", like = JournalBlocks.look(MARK, 4)).spans)
+    }
+
+    @Test fun `spans saved before colours are yellow`() {
+        val old = line("hello", JournalSpan(0, 5, mark = true))
+        assertTrue(JournalBlocks.hasLook(old, 0, 5, MARK, 0))
+        assertEquals(0, JournalBlocks.runs(old).single().let { JournalBlocks.colorOf(it.mask) })
+    }
+
+    @Test fun `transcript words take the highlighter in use`() {
+        val said = JournalBlock("s", JournalBlocks.SAID, words = listOf("one", "day", "at", "a", "time"), marked = listOf(1))
+        assertEquals(0, JournalBlocks.wordColor(said, 1)); assertEquals(null, JournalBlocks.wordColor(said, 0))
+        val more = JournalBlocks.toggleWord(said, 4, 2)
+        assertEquals(listOf(1, 4), more.marked); assertEquals(listOf(0, 2), more.markedColors)
+        val recoloured = JournalBlocks.toggleWord(more, 1, 3)
+        assertEquals(listOf(1, 4), recoloured.marked); assertEquals(listOf(3, 2), recoloured.markedColors)
+        val cleared = JournalBlocks.toggleWord(recoloured, 1, 3)
+        assertEquals(listOf(4), cleared.marked); assertEquals(listOf(2), cleared.markedColors)
+    }
 }

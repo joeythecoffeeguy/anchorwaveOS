@@ -11,6 +11,8 @@ import java.util.UUID
 data class JournalSpan(
     val start: Int, val end: Int,
     val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false, val mark: Boolean = false,
+    /** Which highlighter the marked words were drawn with: an index into [JournalBlocks.MARKERS] (0, yellow, on older entries). */
+    val color: Int = 0,
 )
 
 /**
@@ -33,6 +35,8 @@ data class JournalBlock(
     val at: Long = 0,
     val words: List<String> = emptyList(),
     val marked: List<Int> = emptyList(),
+    /** For "said": the highlighter of each position in [marked], in the same order (yellow where there is none). */
+    val markedColors: List<Int> = emptyList(),
 ) {
     /** A line the person wrote (plain, heading, bullet, tick-box or quote). */
     val isText: Boolean get() = kind in JournalBlocks.TEXT_KINDS
@@ -54,6 +58,17 @@ object JournalBlocks {
     const val ITALIC = 2
     const val UNDERLINE = 4
     const val MARK = 8
+    // Which highlighter, kept beside the looks in the same small number (only when MARK is set).
+    private const val COLOR_SHIFT = 4
+    private const val LOOKS = BOLD or ITALIC or UNDERLINE or MARK
+
+    /** The highlighters, by name and colour (0xAARRGGBB). The first is the one older entries were marked with. */
+    val MARKERS: List<Pair<String, Long>> = listOf(
+        "Yellow" to 0xFFFFEB3B, "Green" to 0xFF69F0AE, "Pink" to 0xFFFF80AB, "Blue" to 0xFF80D8FF, "Orange" to 0xFFFFAB40,
+    )
+    /** A look as [retext]'s `like` takes it: the looks, and the highlighter when MARK is among them. */
+    fun look(flags: Int, color: Int = 0): Int = (flags and LOOKS) or (if (flags and MARK != 0) color.coerceIn(0, MARKERS.size - 1) shl COLOR_SHIFT else 0)
+    fun colorOf(look: Int): Int = if (look and MARK != 0) look shr COLOR_SHIFT else 0
 
     fun newId(): String = UUID.randomUUID().toString()
     fun empty(kind: String = TEXT): JournalBlock = JournalBlock(newId(), kind)
@@ -63,8 +78,12 @@ object JournalBlocks {
     fun masks(length: Int, spans: List<JournalSpan>): IntArray {
         val out = IntArray(length)
         for (s in spans) {
-            val bits = (if (s.bold) BOLD else 0) or (if (s.italic) ITALIC else 0) or (if (s.underline) UNDERLINE else 0) or (if (s.mark) MARK else 0)
-            for (i in s.start.coerceAtLeast(0) until s.end.coerceAtMost(length)) out[i] = out[i] or bits
+            val bits = (if (s.bold) BOLD else 0) or (if (s.italic) ITALIC else 0) or (if (s.underline) UNDERLINE else 0)
+            for (i in s.start.coerceAtLeast(0) until s.end.coerceAtMost(length)) {
+                out[i] = out[i] or bits
+                // A later span's highlighter wins over an earlier one's.
+                if (s.mark) out[i] = look(out[i] or MARK, s.color)
+            }
         }
         return out
     }
@@ -75,7 +94,7 @@ object JournalBlocks {
         for (i in 1..looks.size) {
             if (i < looks.size && looks[i] == looks[start]) continue
             val bits = looks[start]
-            if (bits != 0) out += JournalSpan(start, i, bits and BOLD != 0, bits and ITALIC != 0, bits and UNDERLINE != 0, bits and MARK != 0)
+            if (bits != 0) out += JournalSpan(start, i, bits and BOLD != 0, bits and ITALIC != 0, bits and UNDERLINE != 0, bits and MARK != 0, colorOf(bits))
             start = i
         }
         return out
@@ -96,23 +115,30 @@ object JournalBlocks {
         return out
     }
 
-    /** Whether every character from [from] to [to] already has the look. False for an empty range. */
-    fun hasLook(block: JournalBlock, from: Int, to: Int, flag: Int): Boolean {
+    /**
+     * Whether every character from [from] to [to] already has the look. False for an empty range. With [color], a
+     * highlight counts only if it is that highlighter's.
+     */
+    fun hasLook(block: JournalBlock, from: Int, to: Int, flag: Int, color: Int? = null): Boolean {
         val a = minOf(from, to).coerceAtLeast(0)
         val b = maxOf(from, to).coerceAtMost(block.text.length)
         if (a >= b) return false
         val looks = masks(block.text.length, block.spans)
-        return (a until b).all { looks[it] and flag != 0 }
+        return (a until b).all { looks[it] and flag != 0 && (color == null || flag != MARK || colorOf(looks[it]) == color) }
     }
 
-    /** Turns a look on for the characters from [from] to [to], or off if they all have it already. */
-    fun toggleLook(block: JournalBlock, from: Int, to: Int, flag: Int): JournalBlock {
+    /**
+     * Turns a look on for the characters from [from] to [to], or off if they all have it already. A highlight is drawn
+     * with the highlighter [color]: over words marked in another colour it recolours them, and it comes off only when
+     * they are all in that colour already.
+     */
+    fun toggleLook(block: JournalBlock, from: Int, to: Int, flag: Int, color: Int = 0): JournalBlock {
         val a = minOf(from, to).coerceAtLeast(0)
         val b = maxOf(from, to).coerceAtMost(block.text.length)
         if (a >= b) return block
         val looks = masks(block.text.length, block.spans)
-        val off = (a until b).all { looks[it] and flag != 0 }
-        for (i in a until b) looks[i] = if (off) looks[i] and flag.inv() else looks[i] or flag
+        val off = (a until b).all { looks[it] and flag != 0 && (flag != MARK || colorOf(looks[it]) == color) }
+        for (i in a until b) looks[i] = look(if (off) looks[i] and flag.inv() else looks[i] or flag, if (flag == MARK) color else colorOf(looks[i]))
         return block.copy(spans = spansOf(looks))
     }
 
@@ -161,9 +187,16 @@ object JournalBlocks {
     /** Makes the line a heading, bullet, tick-box or quote, or plain again if it is that already. */
     fun toggleKind(block: JournalBlock, kind: String): JournalBlock = block.copy(kind = if (block.kind == kind) TEXT else kind, done = false)
 
-    /** Highlights or clears one word of a transcript excerpt. */
-    fun toggleWord(block: JournalBlock, index: Int): JournalBlock =
-        block.copy(marked = if (index in block.marked) block.marked - index else (block.marked + index).sorted())
+    /** The highlighter a transcript word is marked with, or null when it is not marked. */
+    fun wordColor(block: JournalBlock, index: Int): Int? = block.marked.indexOf(index).takeIf { it >= 0 }?.let { block.markedColors.getOrElse(it) { 0 } }
+
+    /** Highlights one word of a transcript excerpt with the highlighter [color], recolours it, or clears it if it is that colour already. */
+    fun toggleWord(block: JournalBlock, index: Int, color: Int = 0): JournalBlock {
+        val now = block.marked.mapIndexed { i, word -> word to block.markedColors.getOrElse(i) { 0 } }.toMap().toMutableMap()
+        if (now[index] == color) now.remove(index) else now[index] = color
+        val sorted = now.toSortedMap()
+        return block.copy(marked = sorted.keys.toList(), markedColors = sorted.values.toList())
+    }
 
     /** The entry's plain text: what the person wrote, a line per text block. Lists, search and the player read this. */
     fun mirror(blocks: List<JournalBlock>): String = blocks.filter { it.isText }.joinToString("\n") { it.text }

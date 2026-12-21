@@ -160,6 +160,7 @@ import java.util.Locale
 private val CHIP_DAY = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
 private const val PREFS = "anchorwave_journal"
 private const val STYLES_BAR = "styles_bar"
+private const val MARKER = "marker"
 
 /** The talk with this id, if it is among the loaded talks or the ones played lately. */
 private fun findTalk(c: AppContainer, id: String): Song? =
@@ -255,7 +256,7 @@ private class VoicePlayer(private val dir: File) {
 }
 
 /** A line's text with its looks drawn: bold, italic, underlined, and the marker's colour behind highlighted words. */
-private fun styledLine(block: JournalBlock, marker: Color, struck: Boolean): AnnotatedString = buildAnnotatedString {
+private fun styledLine(block: JournalBlock, markers: List<Color>, markInk: Color, struck: Boolean): AnnotatedString = buildAnnotatedString {
     append(block.text)
     JournalBlocks.runs(block).forEach { r ->
         if (r.mask != 0) addStyle(
@@ -263,7 +264,9 @@ private fun styledLine(block: JournalBlock, marker: Color, struck: Boolean): Ann
                 fontWeight = if (r.mask and JournalBlocks.BOLD != 0) FontWeight.Bold else null,
                 fontStyle = if (r.mask and JournalBlocks.ITALIC != 0) FontStyle.Italic else null,
                 textDecoration = if (r.mask and JournalBlocks.UNDERLINE != 0) (if (struck) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline) else null,
-                background = if (r.mask and JournalBlocks.MARK != 0) marker else Color.Unspecified,
+                background = if (r.mask and JournalBlocks.MARK != 0) markers[JournalBlocks.colorOf(r.mask).coerceIn(0, markers.size - 1)] else Color.Unspecified,
+                // On the marker the words are dark in both themes, as ink under a real highlighter.
+                color = if (r.mask and JournalBlocks.MARK != 0) markInk else Color.Unspecified,
             ),
             r.start, r.end,
         )
@@ -300,6 +303,8 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
     val isNote = entry.journal == JournalStore.TALKS
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var stylesOn by remember { mutableStateOf(prefs.getBoolean(STYLES_BAR, true)) }
+    // The highlighter in use (an index into JournalBlocks.MARKERS): yellow until another is picked, then the last one used.
+    var markColor by remember { mutableStateOf(prefs.getInt(MARKER, 0).coerceIn(0, JournalBlocks.MARKERS.size - 1)) }
 
     val recorder = remember { VoiceRecorder(context.applicationContext, store.files) }
     val voicePlayer = remember { VoicePlayer(store.files) }
@@ -378,9 +383,17 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
     }
     fun flip(flag: Int) {
         val t = target() ?: return
-        if (t.text.isEmpty()) pending = t.id to (pendingFor(t) xor flag)
-        else { val (a, b) = reach(t); replace(JournalBlocks.toggleLook(t, a, b, flag)) }
+        if (t.text.isEmpty()) pending = t.id to JournalBlocks.look(pendingFor(t) xor flag, markColor)
+        else { val (a, b) = reach(t); replace(JournalBlocks.toggleLook(t, a, b, flag, markColor)) }
         if (focusedId != t.id) wantFocus = t.id to t.text.length
+    }
+    /** Another highlighter: it becomes the one in use, and the selected words (or the line) are marked with it at once. */
+    fun pickMarker(color: Int) {
+        markColor = color
+        prefs.edit().putInt(MARKER, color).apply()
+        val t = active ?: return
+        if (t.text.isEmpty()) pending = t.id to JournalBlocks.look(pendingFor(t) or JournalBlocks.MARK, color)
+        else { val (a, b) = reach(t); if (!JournalBlocks.hasLook(t, a, b, JournalBlocks.MARK, color)) replace(JournalBlocks.toggleLook(t, a, b, JournalBlocks.MARK, color)) }
     }
     fun setKind(kind: String) {
         val t = target() ?: return
@@ -494,7 +507,9 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
     val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val bottom = if (keyboard > bottomPadding) keyboard else bottomPadding
     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, fontSize = 17.sp, lineHeight = 1.5.em)
-    val marker = PrismTokens.hue(2).copy(alpha = 0.42f)
+    // Real highlighter colours, drawn solid with dark words on them, so they read the same on a light and a dark page.
+    val markers = remember { JournalBlocks.MARKERS.map { Color(it.second) } }
+    val markInk = Color(0xFF1B1B1F)
     val accent = PrismTokens.hue(4)
     val onlyLine = entry.blocks.size == 1
 
@@ -555,7 +570,7 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
                                 val kept = fields[block.id]
                                 val length = block.text.length
                                 val value = TextFieldValue(
-                                    styledLine(block, marker, done),
+                                    styledLine(block, markers, markInk, done),
                                     kept?.selection?.let { TextRange(it.start.coerceIn(0, length), it.end.coerceIn(0, length)) } ?: TextRange(length),
                                     kept?.composition?.takeIf { it.max <= length },
                                 )
@@ -627,12 +642,13 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
                                 }
                                 FlowRow(Modifier.padding(end = 8.dp)) {
                                     block.words.forEachIndexed { i, word ->
-                                        val on = i in block.marked
+                                        val wordColor = JournalBlocks.wordColor(block, i)
+                                        val on = wordColor != null
                                         Text(
-                                            word, style = bodyStyle,
-                                            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) marker else Color.Transparent)
+                                            word, style = bodyStyle, color = if (on) markInk else scheme.onSurface,
+                                            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (wordColor != null) markers[wordColor.coerceIn(0, markers.size - 1)] else Color.Transparent)
                                                 .semantics { stateDescription = if (on) "Highlighted" else "Not highlighted" }
-                                                .clickable(onClickLabel = if (on) "Clear the highlight" else "Highlight") { replace(JournalBlocks.toggleWord(block, i)) }
+                                                .clickable(onClickLabel = if (on) "Clear the highlight" else "Highlight") { replace(JournalBlocks.toggleWord(block, i, markColor)) }
                                                 .padding(horizontal = 3.dp),
                                         )
                                     }
@@ -679,7 +695,25 @@ fun AnchorwaveEntryScreen(id: String, bottomPadding: Dp) {
                 LookLetter("B", "Bold", lookOn(JournalBlocks.BOLD), bodyStyle.copy(fontWeight = FontWeight.Bold)) { flip(JournalBlocks.BOLD) }
                 LookLetter("I", "Italic", lookOn(JournalBlocks.ITALIC), bodyStyle.copy(fontStyle = FontStyle.Italic, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)) { flip(JournalBlocks.ITALIC) }
                 LookLetter("U", "Underline", lookOn(JournalBlocks.UNDERLINE), bodyStyle.copy(textDecoration = TextDecoration.Underline)) { flip(JournalBlocks.UNDERLINE) }
-                Tool(PrismIcons.Highlighter, "Highlight", on = lookOn(JournalBlocks.MARK)) { flip(JournalBlocks.MARK) }
+                Box(contentAlignment = Alignment.BottomCenter) {
+                    Tool(PrismIcons.Highlighter, "Highlight in " + JournalBlocks.MARKERS[markColor].first.lowercase(), on = lookOn(JournalBlocks.MARK)) { flip(JournalBlocks.MARK) }
+                    // The colour it will draw with.
+                    Box(Modifier.padding(bottom = 5.dp).width(16.dp).height(3.dp).clip(CircleShape).background(markers[markColor]))
+                }
+                JournalBlocks.MARKERS.forEachIndexed { i, (name, _) ->
+                    val on = i == markColor
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape)
+                            .semantics { contentDescription = "$name highlighter"; stateDescription = if (on) "In use" else "Not in use" }
+                            .clickable(onClickLabel = "Use the ${name.lowercase()} highlighter") { pickMarker(i) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(if (on) 24.dp else 20.dp).clip(CircleShape).background(markers[i])
+                                .then(if (on) Modifier.border(2.dp, scheme.surfaceContainerHigh, CircleShape).spectrumRing(CircleShape) else Modifier.border(1.dp, scheme.onSurface.copy(alpha = 0.18f), CircleShape)),
+                        )
+                    }
+                }
                 Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(scheme.onSurface.copy(alpha = 0.14f)))
                 Tool(PrismIcons.Heading, "Heading", on = active?.kind == JournalBlocks.HEADING) { setKind(JournalBlocks.HEADING) }
                 Tool(PrismIcons.BulletList, "Bullet list", on = active?.kind == JournalBlocks.BULLET) { setKind(JournalBlocks.BULLET) }
